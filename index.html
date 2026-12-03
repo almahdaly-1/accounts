@@ -22,6 +22,15 @@ th{background:var(--navy);color:#e8c766;padding:10px;text-align:right}td{padding
 .o{color:#c0392b;font-weight:bold}.g{color:var(--teal);font-weight:bold}h2,h3{color:var(--navy);margin:8px 0}
 .card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px}
 #print{display:none}
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.modal.on{display:flex}.mb{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:420px}.mb label{display:block;font-size:13px;color:#5b6b7b;margin:10px 0 4px}
+.mb .acts{display:flex;gap:8px;margin-top:16px}.mb .acts button{flex:1}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f3b6b;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;display:none;z-index:60}
+.chips{display:flex;gap:8px;margin-bottom:12px}.chips button{background:#e3e8ef;color:var(--navy)}.chips button.on{background:var(--navy);color:#fff}
+.alert{background:#fff7e0;border:1px solid var(--gold);border-radius:10px;padding:12px;margin-bottom:14px}
+.alert .it{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f0e4bd;font-size:14px}.alert .it:last-child{border:0}
+button.wa{background:#25a244}button.ed{background:none;color:var(--navy);padding:2px 8px;text-decoration:underline}
+.empty{text-align:center;color:#7a8794;padding:26px}
 .bar{display:none}
 @media(max-width:800px){nav{display:none}.bar{display:flex;background:var(--navy);padding:10px;gap:6px;overflow:auto;position:sticky;top:0;z-index:5}.bar a{color:#fff;padding:8px 12px;border-radius:8px;white-space:nowrap;font-size:14px}.bar a.on{background:var(--teal)}.layout{display:block}.kp{grid-template-columns:1fr 1fr}th,td{padding:8px 5px;font-size:13px}}
 @media print{body{background:#fff}#app>*{display:none!important}#print{display:block!important;color:#000;font-size:14px}
@@ -31,76 +40,113 @@ th{background:var(--navy);color:#e8c766;padding:10px;text-align:right}td{padding
 <div id="login"><img src="logo.png"><h3>تسجيل الدخول</h3><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password"><div class="err" id="err"></div><button id="go">دخول</button></div>
 <div id="app"><div class="bar" id="bar"></div><div class="layout"><nav><img src="logo-white.png"><div id="nv"></div><div class="st" id="st"></div><button class="s" style="margin-top:14px;width:100%" id="out">خروج</button></nav><main id="m"></main></div>
 <div id="print"></div></div>
+<div class="modal" id="md"><div class="mb"><h3 id="mt"></h3><div id="mf"></div><div class="acts"><button id="mok">حفظ</button><button class="s" id="mcx">إلغاء</button></div></div></div><div id="toast"></div>
 <script type="module">
 import {firebaseConfig as cfg} from './config.js';
-const DEMO=!cfg.apiKey;let db={clients:[],jobs:[],payments:[]};let view='clients',cur=null,q='';
+const DEMO=!cfg.apiKey;const DEF_BANK={holder:'',bank:'',iban:''};
+let db={clients:[],jobs:[],payments:[],bank:{...DEF_BANK}};let view='clients',cur=null,q='',flt='all';
 let fb={};const $=id=>document.getElementById(id);
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const days=()=>+(localStorage.getItem('overdueDays')||14);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2200)}
+function ask(title,fields,ok){$('mt').textContent=title;$('mf').innerHTML=fields.map((f,i)=>`<label>${f.l}</label><input id="mf${i}" type="${f.t||'text'}" ${f.t==='number'?'step="any"':''} value="${esc(f.v??'')}">`).join('');
+ $('md').classList.add('on');$('mcx').onclick=()=>$('md').classList.remove('on');
+ $('mok').onclick=()=>{const v=fields.map((f,i)=>$('mf'+i).value.trim());const r=ok(v);if(r!==false)$('md').classList.remove('on')}}
 // ---------- data layer ----------
 async function init(){
- if(DEMO){db=JSON.parse(localStorage.getItem('demo_db')||'null')||seed();$('st').textContent='وضع تجريبي (بدون مزامنة)';start();return}
+ if(DEMO){db=JSON.parse(localStorage.getItem('demo_db')||'null')||seed();db.bank=db.bank||DEF_BANK;$('st').textContent='وضع تجريبي (بدون مزامنة)';start();return}
  const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
  const Au=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
  const F=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
  const app=A.initializeApp(cfg);const auth=Au.getAuth(app);
  const fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
  fb={F,fs,auth,Au};
- $('go').onclick=async()=>{try{$('err').textContent='';await Au.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='البريد أو كلمة السر غير صحيحة'}};
+ const doLogin=async()=>{try{$('err').textContent='';await Au.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='البريد أو كلمة السر غير صحيحة'}};
+ $('go').onclick=doLogin;$('pw').onkeydown=e=>{if(e.key==='Enter')doLogin()};
  $('out').onclick=()=>Au.signOut(auth);
  Au.onAuthStateChanged(auth,u=>{if(!u){$('app').style.display='none';$('login').style.display='block';return}
-  ['clients','jobs','payments'].forEach(k=>F.onSnapshot(F.collection(fs,k),s=>{db[k]=s.docs.map(d=>({...d.data(),id:d.id}));if(k==='clients'||true)start();$('st').textContent=s.metadata.fromCache?'بدون اتصال (يتزامن لاحقاً)':'متصل ومتزامن'}));});
+  F.onSnapshot(F.doc(fs,'settings','bank'),d=>{db.bank=d.exists()?d.data():DEF_BANK;if(view==='backup'||view==='clients'||view==='statement')render()});
+  ['clients','jobs','payments'].forEach(k=>F.onSnapshot(F.collection(fs,k),s=>{db[k]=s.docs.map(d=>({...d.data(),id:d.id}));start();$('st').textContent=s.metadata.fromCache?'بدون اتصال (يتزامن لاحقاً)':'متصل ومتزامن'}));});
 }
-async function put(k,o){o.id=o.id||uid();if(DEMO){db[k].push(o);save();render();return}await fb.F.setDoc(fb.F.doc(fb.fs,k,o.id),o)}
-async function del(k,id){if(!confirm('متأكد من الحذف؟'))return;if(DEMO){db[k]=db[k].filter(x=>x.id!==id);save();render();return}await fb.F.deleteDoc(fb.F.doc(fb.fs,k,id))}
+async function put(k,o){o.id=o.id||uid();if(DEMO){db[k].push(o);save();render();toast('تمت الإضافة');return}await fb.F.setDoc(fb.F.doc(fb.fs,k,o.id),o);toast('تمت الإضافة')}
+async function upd(k,id,f){if(DEMO){Object.assign(db[k].find(x=>x.id===id),f);save();render();toast('تم التعديل');return}await fb.F.updateDoc(fb.F.doc(fb.fs,k,id),f);toast('تم التعديل')}
+async function del(k,id){if(!confirm('متأكد من الحذف؟'))return;if(DEMO){db[k]=db[k].filter(x=>x.id!==id);save();render();toast('تم الحذف');return}await fb.F.deleteDoc(fb.F.doc(fb.fs,k,id));toast('تم الحذف')}
 function save(){localStorage.setItem('demo_db',JSON.stringify(db))}
-function seed(){const t=today();return{clients:[{id:'a',name:'محمد أحمد',phone:'0555000000'},{id:'b',name:'سعيد علي',phone:'0500000000'},{id:'c',name:'شركة النور',phone:'0530000000'}],
- jobs:[{id:'1',client:'a',date:t,name:'تجديد إقامة',amount:500},{id:'2',client:'a',date:t,name:'نقل كفالة',amount:1200},{id:'3',client:'b',date:t,name:'عقد إيجار',amount:300},{id:'4',client:'c',date:t,name:'خدمات قوى',amount:4200}],
- payments:[{id:'5',client:'a',date:t,note:'نقد',amount:700},{id:'6',client:'b',date:t,note:'تحويل',amount:300},{id:'7',client:'c',date:t,note:'نقد',amount:1200}]}}
+function seed(){const d=n=>new Date(Date.now()-n*864e5).toISOString().slice(0,10),t=today();return{clients:[{id:'a',name:'محمد أحمد',phone:'0555000000'},{id:'b',name:'سعيد علي',phone:'0500000000'},{id:'c',name:'شركة النور',phone:'0530000000'},{id:'d',name:'خالد ناصر',phone:'0541111111'}],
+ jobs:[{id:'1',client:'a',date:d(30),name:'تجديد إقامة',amount:500},{id:'2',client:'a',date:d(20),name:'نقل كفالة',amount:1200},{id:'3',client:'b',date:t,name:'عقد إيجار',amount:300},{id:'4',client:'c',date:d(3),name:'خدمات قوى',amount:4200},{id:'8',client:'d',date:d(40),name:'خدمات أبشر',amount:900}],
+ payments:[{id:'5',client:'a',date:d(25),note:'نقد',amount:700},{id:'6',client:'b',date:t,note:'تحويل',amount:300},{id:'7',client:'c',date:d(2),note:'نقد',amount:1200},{id:'9',client:'d',date:d(35),note:'نقد',amount:400}]}}
 const tot=id=>{const a=db.jobs.filter(j=>j.client===id).reduce((s,j)=>s+j.amount,0),p=db.payments.filter(j=>j.client===id).reduce((s,j)=>s+j.amount,0);return{a,p,r:a-p}};
+function since(id){const p=db.payments.filter(x=>x.client===id).map(x=>x.date).sort().pop();const j=db.jobs.filter(x=>x.client===id).map(x=>x.date).sort()[0];const d=p||j;if(!d)return 0;return Math.floor((Date.now()-new Date(d))/864e5)}
+const overdue=()=>db.clients.filter(c=>tot(c.id).r>0&&since(c.id)>=days()).sort((a,b)=>tot(b.id).r-tot(a.id).r);
+// ---------- whatsapp ----------
+function wnum(p){let d=String(p||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('05'))d='966'+d.slice(1);else if(d.startsWith('5')&&d.length===9)d='966'+d;return d}
+function wa(c,text){const n=wnum(c.phone);return`https://wa.me/${n}?text=${encodeURIComponent(text)}`}
+function stmtText(c){const t=tot(c.id);let s=`السلام عليكم ${c.name}\nكشف حسابكم لدى المهدلي للخدمات العامة (${today()}):\n\nإجمالي الأعمال: ${fmt(t.a)}\nالمدفوع: ${fmt(t.p)}\nالمتبقي: ${fmt(t.r)} ريال\n`;
+ const J=db.jobs.filter(x=>x.client===c.id).sort((a,b)=>a.date.localeCompare(b.date)),P=db.payments.filter(x=>x.client===c.id).sort((a,b)=>a.date.localeCompare(b.date));
+ if(J.length)s+='\nالأعمال:\n'+J.map(j=>`- ${j.date} ${j.name}: ${fmt(j.amount)}`).join('\n');if(P.length)s+='\n\nالدفعات:\n'+P.map(j=>`- ${j.date} ${j.note||'دفعة'}: ${fmt(j.amount)}`).join('\n');return s+'\n\nنشكر لكم ثقتكم.'+bankText()}
+const useBank=()=>localStorage.getItem('inclBank')==='1'&&db.bank&&db.bank.iban;
+const bankText=()=>useBank()?`\n\nبيانات التحويل:\n${db.bank.holder?'اسم الحساب: '+db.bank.holder+'\n':''}${db.bank.bank?'البنك: '+db.bank.bank+'\n':''}الآيبان: ${db.bank.iban}`:'';
+const remindText=c=>`السلام عليكم ${c.name}، تذكير ودي بأن المتبقي على حسابكم ${fmt(tot(c.id).r)} ريال لدى المهدلي للخدمات العامة. نشكر لكم تعاملكم.`+bankText();
 // ---------- UI ----------
-const tabs=[['clients','العملاء'],['statement','كشف حساب'],['backup','نسخة احتياطية']];
+const tabs=[['clients','العملاء'],['statement','كشف حساب'],['backup','الإعدادات']];
 function start(){$('login').style.display='none';$('app').style.display='block';render()}
 function render(){
  const nav=tabs.map(([k,t])=>`<a class="${view===k?'on':''}" data-v="${k}">${t}</a>`).join('');$('nv').innerHTML=nav;$('bar').innerHTML=nav;
- document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>{view=a.dataset.v;render()});
+ document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>{view=a.dataset.v;if(view!=='statement'&&view!=='clients')cur=cur;render()});
  $('m').innerHTML=view==='clients'?(cur?clientView():listView()):view==='statement'?stmtView():backupView();
- if(view==='clients'&&cur)bindClient();if(view==='clients'&&!cur)bindList();if(view==='statement')bindStmt();
+ bindToggle();if(view==='clients'&&cur)bindClient();if(view==='clients'&&!cur)bindList();if(view==='statement')bindStmt();if(view==='backup')bindBackup();
 }
 function listView(){
  const t=today(),inc=db.payments.filter(p=>p.date===t).reduce((s,p)=>s+p.amount,0),jb=db.jobs.filter(j=>j.date===t).length,owed=db.clients.reduce((s,c)=>s+Math.max(0,tot(c.id).r),0);
- const l=db.clients.filter(c=>!q||c.name.includes(q)||(c.phone||'').includes(q)).sort((a,b)=>tot(b.id).r-tot(a.id).r);
+ let l=db.clients.filter(c=>!q||c.name.includes(q)||(c.phone||'').includes(q));if(flt==='owe')l=l.filter(c=>tot(c.id).r>0);l.sort((a,b)=>tot(b.id).r-tot(a.id).r);
+ const od=overdue();
  return`<div class="kp"><div>العملاء<b>${db.clients.length}</b></div><div>دخل اليوم<b>${fmt(inc)}</b></div><div>أعمال اليوم<b>${jb}</b></div><div>إجمالي المتبقي<b class="o">${fmt(owed)}</b></div></div>
- <div class="row"><input id="q" placeholder="ابحث عن عميل أو جوال..." value="${esc(q)}"><input id="nn" placeholder="اسم عميل جديد"><input id="np" placeholder="الجوال"><button id="add">+ إضافة</button></div>
- <table><tr><th>العميل</th><th>الجوال</th><th>الأعمال</th><th>المدفوع</th><th>المتبقي</th></tr>${l.map(c=>{const t=tot(c.id);return`<tr class="c" data-c="${c.id}"><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${fmt(t.a)}</td><td>${fmt(t.p)}</td><td class="${t.r>0?'o':'g'}">${fmt(t.r)}</td></tr>`}).join('')||'<tr><td colspan=5>لا يوجد عملاء</td></tr>'}</table>`}
+ ${od.length?`<div class="alert"><b>🔔 تذكيرات: ${od.length} عميل متأخر (أكثر من ${days()} يوم بدون دفع)</b>${od.slice(0,5).map(c=>`<div class="it"><span>${esc(c.name)} · <b class="o">${fmt(tot(c.id).r)}</b> · ${since(c.id)} يوم</span><a href="${wa(c,remindText(c))}" target="_blank"><button class="wa">أرسل تذكير واتساب</button></a></div>`).join('')}</div>`:''}
+ <div class="row"><input id="q" placeholder="ابحث عن عميل أو جوال..." value="${esc(q)}"><button id="add">+ عميل جديد</button></div>
+ <div class="chips"><button data-f="all" class="${flt==='all'?'on':''}">الكل</button><button data-f="owe" class="${flt==='owe'?'on':''}">عليهم متبقي</button></div>
+ <table><tr><th>العميل</th><th>الجوال</th><th>الأعمال</th><th>المدفوع</th><th>المتبقي</th></tr>${l.map(c=>{const t=tot(c.id);return`<tr class="c" data-c="${c.id}"><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${fmt(t.a)}</td><td>${fmt(t.p)}</td><td class="${t.r>0?'o':'g'}">${fmt(t.r)}</td></tr>`}).join('')||'<tr><td colspan=5 class="empty">لا يوجد عملاء</td></tr>'}</table>`}
 function bindList(){const qq=$('q');qq.oninput=()=>{q=qq.value;const p=qq.selectionStart;render();$('q').focus();$('q').setSelectionRange(p,p)};
- $('add').onclick=()=>{const n=$('nn').value.trim();if(n)put('clients',{name:n,phone:$('np').value.trim()})};
+ $('add').onclick=()=>ask('عميل جديد',[{l:'الاسم'},{l:'الجوال (05xxxxxxxx)',t:'tel'}],v=>{if(!v[0]){alert('اكتب الاسم');return false}put('clients',{name:v[0],phone:v[1]})});
+ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;render()});
  document.querySelectorAll('tr.c').forEach(r=>r.onclick=()=>{cur=r.dataset.c;render()})}
 function rowsFor(k,c){return db[k].filter(x=>x.client===c).sort((a,b)=>b.date.localeCompare(a.date))}
 function clientView(){const c=db.clients.find(x=>x.id===cur);if(!c){cur=null;return listView()}const t=tot(c.id);
- return`<div class="row"><button class="s" id="back">رجوع</button><h2 style="flex:3">${esc(c.name)} <small style="color:#7a8794">${esc(c.phone)}</small></h2><button id="pr">كشف حساب للطباعة</button><button class="r" id="dc">حذف العميل</button></div>
+ return`<div class="row"><button class="s" id="back">← رجوع</button><h2 style="flex:3">${esc(c.name)} <small style="color:#7a8794">${esc(c.phone)}</small></h2></div>
+ <div class="row"><button class="ed" id="ec">تعديل بيانات العميل</button><a href="${wa(c,stmtText(c))}" target="_blank"><button class="wa">أرسل الكشف واتساب</button></a><a href="${wa(c,remindText(c))}" target="_blank"><button class="wa">تذكير بالمتبقي</button></a><button id="pr">كشف للطباعة</button><button class="r" id="dc">حذف العميل</button></div>
+ <div style="margin-bottom:10px">${bankToggle()}</div>
  <div class="kp" style="grid-template-columns:repeat(3,1fr)"><div>الأعمال<b>${fmt(t.a)}</b></div><div>المدفوع<b class="g">${fmt(t.p)}</b></div><div>المتبقي<b class="${t.r>0?'o':'g'}">${fmt(t.r)}</b></div></div>
  <h3>الأعمال</h3><div class="row"><input type="date" id="jd" value="${today()}"><input id="jn" placeholder="العمل" style="flex:3"><input id="ja" type="number" step="any" placeholder="المبلغ"><button id="aj">إضافة عمل</button></div>
- <table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th><th></th></tr>${rowsFor('jobs',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td><td><button class="x" data-dj="${j.id}">حذف</button></td></tr>`).join('')}</table>
+ <table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th><th></th></tr>${rowsFor('jobs',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td><td><button class="ed" data-ej="${j.id}">تعديل</button><button class="x" data-dj="${j.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan=4 class="empty">لا توجد أعمال</td></tr>'}</table>
  <h3>الدفعات</h3><div class="row"><input type="date" id="pd" value="${today()}"><input id="pn" placeholder="ملاحظة (نقد، تحويل)" style="flex:3"><input id="pa" type="number" step="any" placeholder="المبلغ"><button id="ap">إضافة دفعة</button></div>
- <table><tr><th>التاريخ</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr>${rowsFor('payments',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.note)}</td><td>${fmt(j.amount)}</td><td><button class="x" data-dp="${j.id}">حذف</button></td></tr>`).join('')}</table>`}
-function bindClient(){$('back').onclick=()=>{cur=null;render()};$('pr').onclick=()=>{view='statement';render()};
+ <table><tr><th>التاريخ</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr>${rowsFor('payments',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.note)}</td><td>${fmt(j.amount)}</td><td><button class="ed" data-ep="${j.id}">تعديل</button><button class="x" data-dp="${j.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan=4 class="empty">لا توجد دفعات</td></tr>'}</table>`}
+function bindClient(){const c=db.clients.find(x=>x.id===cur);$('back').onclick=()=>{cur=null;render()};$('pr').onclick=()=>{view='statement';render()};
+ $('ec').onclick=()=>ask('تعديل العميل',[{l:'الاسم',v:c.name},{l:'الجوال',v:c.phone,t:'tel'}],v=>{if(!v[0]){alert('اكتب الاسم');return false}upd('clients',c.id,{name:v[0],phone:v[1]})});
  $('dc').onclick=async()=>{if(!confirm('حذف العميل وكل حسابه؟'))return;for(const k of['jobs','payments'])for(const x of db[k].filter(x=>x.client===cur)){if(DEMO)db[k]=db[k].filter(y=>y.id!==x.id);else await fb.F.deleteDoc(fb.F.doc(fb.fs,k,x.id))}
   if(DEMO){db.clients=db.clients.filter(c=>c.id!==cur);save()}else await fb.F.deleteDoc(fb.F.doc(fb.fs,'clients',cur));cur=null;render()};
  $('aj').onclick=()=>{const a=parseFloat($('ja').value);if(!$('jn').value.trim()||isNaN(a))return alert('اكتب العمل والمبلغ');put('jobs',{client:cur,date:$('jd').value||today(),name:$('jn').value.trim(),amount:a})};
  $('ap').onclick=()=>{const a=parseFloat($('pa').value);if(isNaN(a))return alert('اكتب المبلغ');put('payments',{client:cur,date:$('pd').value||today(),note:$('pn').value.trim(),amount:a})};
- document.querySelectorAll('[data-dj]').forEach(b=>b.onclick=()=>del('jobs',b.dataset.dj));document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>del('payments',b.dataset.dp))}
-function stmtView(){return`<h2>كشف حساب</h2><div class="row"><select id="sc"><option value="">اختر العميل</option>${db.clients.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="pp">طباعة</button></div><div class="card" id="pv">${stmtHtml(cur)}</div>`}
-function stmtHtml(id){const c=db.clients.find(x=>x.id===id);if(!c)return'<p>اختر عميل لعرض الكشف.</p>';const t=tot(id);
+ document.querySelectorAll('[data-dj]').forEach(b=>b.onclick=()=>del('jobs',b.dataset.dj));document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>del('payments',b.dataset.dp));
+ document.querySelectorAll('[data-ej]').forEach(b=>b.onclick=()=>{const j=db.jobs.find(x=>x.id===b.dataset.ej);ask('تعديل العمل',[{l:'التاريخ',t:'date',v:j.date},{l:'العمل',v:j.name},{l:'المبلغ',t:'number',v:j.amount}],v=>{const a=parseFloat(v[2]);if(!v[1]||isNaN(a)){alert('اكتب العمل والمبلغ');return false}upd('jobs',j.id,{date:v[0]||j.date,name:v[1],amount:a})})});
+ document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{const j=db.payments.find(x=>x.id===b.dataset.ep);ask('تعديل الدفعة',[{l:'التاريخ',t:'date',v:j.date},{l:'ملاحظة',v:j.note},{l:'المبلغ',t:'number',v:j.amount}],v=>{const a=parseFloat(v[2]);if(isNaN(a)){alert('اكتب المبلغ');return false}upd('payments',j.id,{date:v[0]||j.date,note:v[1],amount:a})})})}
+const bankToggle=()=>`<label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer"><input type="checkbox" id="ib" style="width:auto" ${localStorage.getItem('inclBank')==='1'?'checked':''}> إضافة رقم الحساب (الآيبان) في رسالة واتساب${db.bank&&db.bank.iban?'':' <small style="color:#c0392b">(أضفه من الإعدادات أول)</small>'}</label>`;
+function bindToggle(){const t=$('ib');if(t)t.onchange=()=>{localStorage.setItem('inclBank',t.checked?'1':'0');render()}}
+function stmtView(){const c=db.clients.find(x=>x.id===cur);return`<h2>كشف حساب</h2><div class="row"><select id="sc"><option value="">اختر العميل</option>${db.clients.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="pp">طباعة</button>${c?`<a href="${wa(c,stmtText(c))}" target="_blank"><button class="wa">أرسل واتساب</button></a>`:''}</div><div style="margin-bottom:10px">${bankToggle()}</div><div class="card" id="pv">${stmtHtml(cur)}</div>`}
+function stmtHtml(id){const c=db.clients.find(x=>x.id===id);if(!c)return'<p class="empty">اختر عميل لعرض الكشف.</p>';const t=tot(id);
  return`<img src="logo.png" style="height:70px;display:block;margin:0 auto"><h1 style="text-align:center;font-size:20px;border-bottom:2px solid #000;margin:6px 0 12px;padding-bottom:6px">كشف حساب عميل</h1>
  <p>العميل: <b>${esc(c.name)}</b> &nbsp;|&nbsp; الجوال: ${esc(c.phone)} &nbsp;|&nbsp; التاريخ: <bdi>${today()}</bdi></p>
  <h3>الأعمال</h3><table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th></tr>${rowsFor('jobs',id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>الإجمالي</b></td><td><b>${fmt(t.a)}</b></td></tr></table>
  <h3>الدفعات</h3><table><tr><th>التاريخ</th><th>ملاحظة</th><th>المبلغ</th></tr>${rowsFor('payments',id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.note)}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>الإجمالي</b></td><td><b>${fmt(t.p)}</b></td></tr></table>
- <p class="big">المتبقي على العميل: ${fmt(t.r)} ريال</p>`}
+ <p class="big" style="font-size:18px;font-weight:bold;margin-top:12px">المتبقي على العميل: ${fmt(t.r)} ريال</p>`}
 function bindStmt(){$('sc').onchange=e=>{cur=e.target.value||null;render()};$('pp').onclick=()=>{$('print').innerHTML=stmtHtml(cur);window.print()}}
-function backupView(){return`<h2>نسخة احتياطية</h2><div class="card"><p style="margin-bottom:10px">احفظ نسخة من كل البيانات في ملف على جهازك من وقت لوقت.</p><button id="ex">حفظ نسخة احتياطية</button></div>`}
+function backupView(){const b=db.bank||{};return`<h2>الإعدادات</h2><div class="card"><h3>بيانات الحساب البنكي</h3><p style="margin-bottom:10px;font-size:14px">تنحفظ في حسابك على Firebase فقط، وتنضاف لرسائل واتساب لما تفعّل الخيار.</p>
+ <label style="font-size:13px">اسم صاحب الحساب (اختياري)</label><input id="bh" value="${esc(b.holder)}"><label style="font-size:13px">اسم البنك</label><input id="bn" value="${esc(b.bank)}"><label style="font-size:13px">رقم الآيبان (IBAN)</label><input id="bi" dir="ltr" placeholder="SA.." value="${esc(b.iban)}"><div class="row" style="margin-top:10px"><button id="sb">حفظ بيانات الحساب</button></div></div><div class="card"><h3>تنبيه التأخير</h3><p style="margin-bottom:10px;font-size:14px">يظهر العميل في التذكيرات لو عليه متبقي وما دفع من أكثر من:</p><div class="row"><input id="od" type="number" value="${days()}"><button id="sd">حفظ (أيام)</button></div></div>
+ <div class="card"><h3>نسخة احتياطية</h3><p style="margin-bottom:10px;font-size:14px">احفظ نسخة من كل البيانات في ملف على جهازك من وقت لوقت.</p><button id="ex">حفظ نسخة احتياطية</button></div>`}
+function bindBackup(){$('sb').onclick=async()=>{const o={holder:$('bh').value.trim(),bank:$('bn').value.trim(),iban:$('bi').value.replace(/\s+/g,'').toUpperCase()};
+  if(o.iban&&!/^SA\d{22}$/.test(o.iban)&&!confirm('الآيبان السعودي عادة SA ثم 22 رقم. تحفظه كما هو؟'))return;
+  if(DEMO){db.bank=o;save()}else await fb.F.setDoc(fb.F.doc(fb.fs,'settings','bank'),o);db.bank=o;toast('تم حفظ بيانات الحساب')};$('sd').onclick=()=>{localStorage.setItem('overdueDays',Math.max(1,+$('od').value||14));toast('تم الحفظ')}}
 document.addEventListener('click',e=>{if(e.target.id==='ex'){const b=new Blob([JSON.stringify(db)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='حسابات-المهدلي-'+today()+'.json';a.click()}});
-{const u=new URLSearchParams(location.search);if(u.get('v'))view=u.get('v');if(u.get('c'))cur=u.get('c')}
+{const u=new URLSearchParams(location.search);if(u.get('v'))view=u.get('v');if(u.get('c'))cur=u.get('c');if(u.get('edit')){setTimeout(()=>document.querySelector(u.get('edit'))?.click(),300)}}
 init();
 </script></body></html>
