@@ -92,10 +92,12 @@ function stmtText(c){const t=tot(c.id);let s=`السلام عليكم ${c.name}\
  const J=db.jobs.filter(x=>x.client===c.id).sort((a,b)=>a.date.localeCompare(b.date)),P=db.payments.filter(x=>x.client===c.id).sort((a,b)=>a.date.localeCompare(b.date));
  if(J.length)s+='\nالأعمال:\n'+J.map(j=>`- ${j.date} ${j.name}: ${fmt(j.amount)}`).join('\n');if(P.length)s+='\n\nالدفعات:\n'+P.map(j=>`- ${j.date} ${j.note||'دفعة'}: ${fmt(j.amount)}`).join('\n');return s+'\n\nنشكر لكم ثقتكم.'+bankText()}
 const useBank=()=>localStorage.getItem('inclBank')==='1'&&db.bank&&db.bank.iban;
-const bankText=()=>useBank()?`\n\nبيانات التحويل:\n${db.bank.holder?'اسم الحساب: '+db.bank.holder+'\n':''}${db.bank.bank?'البنك: '+db.bank.bank+'\n':''}الآيبان: ${db.bank.iban}`:'';
+const rcptTxt=()=>{const r=db.bank&&db.bank.rcpt;return r===undefined||r===null?DEF_RCPT:r.trim()};
+const bankText=()=>useBank()?`\n\nبيانات التحويل:\n${db.bank.holder?'اسم الحساب: '+db.bank.holder+'\n':''}${db.bank.bank?'البنك: '+db.bank.bank+'\n':''}الآيبان: ${db.bank.iban}${rcptTxt()?'\n\n'+rcptTxt():''}`:'';
+const DEF_RCPT='نأمل إرسال إيصال التحويل بعد السداد.';
 const DEF_TPL='السلام عليكم {الاسم}، شاكرين ثقتكم بالمهدلي للخدمات العامة. للتذكير، المتبقي {المبلغ} ريال، ونقدّر لك سرعة السداد.';
 const remindText=c=>{const b=db.bank||{};let t=(b.remindTpl&&b.remindTpl.trim()?b.remindTpl:DEF_TPL).split('{الاسم}').join(c.name).split('{المبلغ}').join(fmt(tot(c.id).r));
- return t+(b.iban?'\n'+b.iban+(b.bank?' '+b.bank:''):'')};
+ return t+bankText()};
 // ---------- UI ----------
 const tabs=[['clients','العملاء'],['debtors','المدينون'],['invoices','الفواتير'],['reports','التقارير'],['statement','كشف حساب'],['backup','الإعدادات']];
 function start(){$('login').style.display='none';$('app').style.display='block';render()}
@@ -103,7 +105,7 @@ function render(){
  const nav=tabs.map(([k,t])=>`<a class="${view===k?'on':''}" data-v="${k}">${t}</a>`).join('');$('nv').innerHTML=nav;$('bar').innerHTML=nav;
  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>{view=a.dataset.v;if(view==='clients')cur=null;render()});
  const V={clients:()=>cur?clientView():listView(),debtors:debtView,invoices:invView,reports:repView,statement:stmtView,backup:backupView};
- $('m').innerHTML=V[view]();bindToggle();
+ $('m').innerHTML=((view==='debtors'||view==='statement'||(view==='clients'&&!cur))?'<div style="margin-bottom:10px">'+bankToggle()+'</div>':'')+V[view]();bindToggle();
  const B={clients:()=>cur?bindClient():bindList(),debtors:bindDebt,invoices:bindInv,reports:bindRep,statement:bindStmt,backup:bindBackup};B[view]();
 }
 function listView(){
@@ -148,7 +150,7 @@ function bindClient(){const c=db.clients.find(x=>x.id===cur);
  document.querySelectorAll('[data-dj]').forEach(b=>b.onclick=()=>del('jobs',b.dataset.dj));document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>del('payments',b.dataset.dp));
  document.querySelectorAll('[data-ej]').forEach(b=>b.onclick=()=>{const j=db.jobs.find(x=>x.id===b.dataset.ej);const sv=j.svc??(j.amount-(j.fee||0));ask('تعديل العمل',[{l:'التاريخ',t:'date',v:j.date},{l:'العمل',v:j.name},{l:'أجرتك',t:'number',v:sv},{l:'رسوم سددتها (اختياري)',t:'number',v:j.fee||0},{l:'بيان الرسوم أو عمل ثاني',v:j.feeName||'سداد رسوم'}],v=>{const a=parseFloat(v[2])||0,f=parseFloat(v[3])||0;if(!v[1]||a+f<=0){alert('اكتب العمل والأجرة (أو الرسوم)');return false}upd('jobs',j.id,{date:v[0]||j.date,name:v[1],svc:a,fee:f,feeName:f?(v[4]||'سداد رسوم'):'',amount:a+f})})});
  document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{const j=db.payments.find(x=>x.id===b.dataset.ep);ask('تعديل الدفعة',[{l:'التاريخ',t:'date',v:j.date},{l:'ملاحظة',v:j.note},{l:'المبلغ',t:'number',v:j.amount}],v=>{const a=parseFloat(v[2]);if(isNaN(a)){alert('اكتب المبلغ');return false}upd('payments',j.id,{date:v[0]||j.date,note:v[1],amount:a})})})}
-const bankToggle=()=>`<label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer"><input type="checkbox" id="ib" style="width:auto" ${localStorage.getItem('inclBank')==='1'?'checked':''}> إضافة رقم الحساب (الآيبان) في رسالة واتساب${db.bank&&db.bank.iban?'':' <small style="color:#c0392b">(أضفه من الإعدادات أول)</small>'}</label>`;
+const bankToggle=()=>`<label style="display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer"><input type="checkbox" id="ib" style="width:auto" ${localStorage.getItem('inclBank')==='1'?'checked':''}> إرسال الحساب مع الآيبان${db.bank&&db.bank.iban?'':' <small style="color:#c0392b">(أضفه من الإعدادات أول)</small>'}</label>`;
 function bindToggle(){const t=$('ib');if(t)t.onchange=()=>{localStorage.setItem('inclBank',t.checked?'1':'0');render()}}
 
 const mn=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
@@ -189,9 +191,9 @@ function invHtml(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:
  <p>التاريخ: <bdi>${v.date}</bdi>${b.vatNo?` &nbsp;|&nbsp; الرقم الضريبي للمنشأة: <bdi>${esc(b.vatNo)}</bdi>`:''}</p><p>العميل: <b>${esc(c.name)}</b> &nbsp;|&nbsp; الجوال: ${esc(c.phone)}</p>
  <table class="inv"><tr><th>م</th><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr>${v.items.map((j,i)=>`<tr><td>${i+1}</td><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td></tr>`).join('')}
  <tr><td colspan=3>المجموع</td><td>${fmt(v.sub)}</td></tr>${v.vat?`<tr><td colspan=3>ضريبة القيمة المضافة 15%</td><td>${fmt(v.vat)}</td></tr>`:''}<tr><td colspan=3><b>الإجمالي المستحق</b></td><td><b>${fmt(v.total)} ريال</b></td></tr></table>
- ${useBank()?`<p style="margin-top:12px"><b>بيانات التحويل:</b> ${b.bank?esc(b.bank)+' - ':''}الآيبان: <bdi>${esc(b.iban)}</bdi></p>`:''}<p style="margin-top:18px;text-align:center">شكراً لتعاملكم مع المهدلي للخدمات العامة</p>`}
+ ${useBank()?`<p style="margin-top:12px"><b>بيانات التحويل:</b> ${b.bank?esc(b.bank)+' - ':''}الآيبان: <bdi>${esc(b.iban)}</bdi></p>${rcptTxt()?`<p>${esc(rcptTxt())}</p>`:''}`:''}<p style="margin-top:18px;text-align:center">شكراً لتعاملكم مع المهدلي للخدمات العامة</p>`}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:''},b=db.bank||{};const W=800,rows=v.items.length+(v.vat?1:0)+2;const H=330+rows*46+(useBank()?80:0)+110;
+async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:''},b=db.bank||{};const W=800,rows=v.items.length+(v.vat?1:0)+2;const H=330+rows*46+(useBank()?80+(rcptTxt()?30:0):0)+110;
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';x.direction='rtl';
  const lg=await loadImg('logo.png');if(lg){const h=110,w=lg.width/lg.height*h;x.filter='grayscale(1) contrast(1.4)';x.drawImage(lg,(W-w)/2,14,w,h);x.filter='none'}
  x.textAlign='center';x.font='bold 30px Tahoma,Arial';x.fillText('فاتورة رقم '+v.no,W/2,170);x.lineWidth=3;x.beginPath();x.moveTo(40,185);x.lineTo(W-40,185);x.stroke();
@@ -201,7 +203,7 @@ async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',
   x.textAlign='center';x.fillText(a,W-75,y+31);x.textAlign='right';x.fillText(bb,W-125,y+31);x.textAlign='center';x.fillText(cc,95,y+31);y+=46};
  x.lineWidth=2.5;row('م','البيان','المبلغ',true);x.lineWidth=1.5;
  v.items.forEach((j,i)=>row(String(i+1),j.name,fmt(j.amount)));row('','المجموع',fmt(v.sub));if(v.vat)row('','ضريبة القيمة المضافة 15%',fmt(v.vat));x.lineWidth=3;row('','الإجمالي المستحق',fmt(v.total)+' ريال',true);
- y+=34;x.textAlign='right';x.font='19px Tahoma,Arial';if(useBank()){x.font='bold 19px Tahoma,Arial';x.fillText('بيانات التحويل:',W-40,y);x.font='19px Tahoma,Arial';y+=30;x.fillText((b.bank?b.bank+' - ':'')+'الآيبان: '+b.iban,W-40,y);y+=40}
+ y+=34;x.textAlign='right';x.font='19px Tahoma,Arial';if(useBank()){x.font='bold 19px Tahoma,Arial';x.fillText('بيانات التحويل:',W-40,y);x.font='19px Tahoma,Arial';y+=30;x.fillText((b.bank?b.bank+' - ':'')+'الآيبان: '+b.iban,W-40,y);if(rcptTxt()){y+=30;x.fillText(rcptTxt(),W-40,y)}y+=40}
  x.textAlign='center';x.fillText('شكراً لتعاملكم مع المهدلي للخدمات العامة',W/2,y+10);x.lineWidth=5;x.strokeRect(12,12,W-24,H-24);x.lineWidth=1.5;x.strokeRect(20,20,W-40,H-40);return cv}
 function invText(v,c){const rows=v.items.map(j=>[j.name,fmt(j.amount)]);const tail=[['المجموع',fmt(v.sub)]];if(v.vat)tail.push(['ضريبة 15%',fmt(v.vat)]);const tot=['الإجمالي',fmt(v.total)];
  const n=t=>[...t].length,all=rows.concat(tail,[tot,['البيان','المبلغ (ريال)']]);
@@ -232,10 +234,10 @@ function stmtHtml(id){const c=db.clients.find(x=>x.id===id);if(!c)return'<p clas
 function bindStmt(){$('sc').onchange=e=>{cur=e.target.value||null;render()};$('pp').onclick=()=>{$('print').innerHTML=stmtHtml(cur);window.print()}}
 function backupView(){const b=db.bank||{};return`<h2>الإعدادات</h2><div class="card"><h3>بيانات الحساب البنكي</h3><p style="margin-bottom:10px;font-size:14px">تنحفظ في حسابك على Firebase فقط، وتنضاف لرسائل واتساب لما تفعّل الخيار.</p>
  <label style="font-size:13px">اسم صاحب الحساب (اختياري)</label><input id="bh" value="${esc(b.holder)}"><label style="font-size:13px">اسم البنك</label><input id="bn" value="${esc(b.bank)}"><label style="font-size:13px">رقم الآيبان (IBAN)</label><input id="bi" dir="ltr" placeholder="SA.." value="${esc(b.iban)}"><label style="font-size:13px">نص رسالة التذكير ({الاسم} و{المبلغ} يتبدلون تلقائياً، والآيبان والبنك يضافون تحتها)</label><textarea id="bt" rows="3" style="width:100%;font-family:inherit;font-size:15px;padding:10px;border:1px solid #c9d2dd;border-radius:8px">${esc(b.remindTpl||DEF_TPL)}</textarea>
- <label style="font-size:13px">معاينة الرسالة</label><div id="bpv" style="white-space:pre-wrap;background:#e7f7e4;border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px">${esc(remindText(db.clients[0]||{id:'',name:'اسم العميل'}))}</div>
+ <label style="font-size:13px">سطر إيصال التحويل (يظهر تحت الآيبان مع الخيار، اتركه فاضي لو ما تبيه)</label><input id="br" value="${esc(b.rcpt===undefined||b.rcpt===null?DEF_RCPT:b.rcpt)}"><label style="font-size:13px">معاينة الرسالة</label><div id="bpv" style="white-space:pre-wrap;background:#e7f7e4;border-radius:10px;padding:10px;font-size:14px;margin-bottom:8px">${esc(remindText(db.clients[0]||{id:'',name:'اسم العميل'}))}</div>
  <label style="font-size:13px">الرقم الضريبي (اختياري، يظهر في الفاتورة)</label><input id="bv" dir="ltr" value="${esc(b.vatNo)}"><div class="row" style="margin-top:10px"><button id="sb">حفظ بيانات الحساب</button></div></div><div class="card"><h3>تنبيه التأخير</h3><p style="margin-bottom:10px;font-size:14px">يظهر العميل في التذكيرات لو عليه متبقي وما دفع من أكثر من:</p><div class="row"><input id="od" type="number" value="${days()}"><button id="sd">حفظ (أيام)</button></div></div>
  <div class="card"><h3>نسخة احتياطية</h3><p style="margin-bottom:10px;font-size:14px">احفظ نسخة من كل البيانات في ملف على جهازك من وقت لوقت.</p><button id="ex">حفظ نسخة احتياطية</button></div>`}
-function bindBackup(){$('sb').onclick=async()=>{const o={holder:$('bh').value.trim(),bank:$('bn').value.trim(),iban:$('bi').value.replace(/\s+/g,'').toUpperCase(),vatNo:$('bv').value.trim(),remindTpl:$('bt').value.trim()===DEF_TPL?'':$('bt').value.trim()};
+function bindBackup(){$('sb').onclick=async()=>{const o={holder:$('bh').value.trim(),bank:$('bn').value.trim(),iban:$('bi').value.replace(/\s+/g,'').toUpperCase(),vatNo:$('bv').value.trim(),remindTpl:$('bt').value.trim()===DEF_TPL?'':$('bt').value.trim(),rcpt:$('br').value.trim()};
   if(o.iban&&!/^SA\d{22}$/.test(o.iban)&&!confirm('الآيبان السعودي عادة SA ثم 22 رقم. تحفظه كما هو؟'))return;
   if(DEMO){db.bank=o;save()}else await fb.F.setDoc(fb.F.doc(fb.fs,'settings','bank'),o);db.bank=o;toast('تم حفظ بيانات الحساب')};$('sd').onclick=()=>{localStorage.setItem('overdueDays',Math.max(1,+$('od').value||14));toast('تم الحفظ')}}
 document.addEventListener('click',e=>{if(e.target.id==='ex'){const b=new Blob([JSON.stringify(db)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='حسابات-المهدلي-'+today()+'.json';a.click()}});
