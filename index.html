@@ -34,6 +34,7 @@ button.wa{background:#25a244}button.ed{background:none;color:var(--navy);padding
 .inv,.inv td,.inv th{border:1px solid #000!important}.inv{border-collapse:collapse}.sub{display:block;font-size:12px;color:#5b6b7b}
 .bar2{height:14px;background:var(--navy);border-radius:3px;min-width:2px}.bar2.p{background:var(--teal)}
 .tag{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;background:#e3e8ef}.tag.l{background:#fde8d4;color:#a35200}.tag.v{background:#c0392b;color:#fff}
+.rt{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:400;background:#e3e8ef;color:#333}.rt.g{background:#d7f2e6;color:#0b6b43}.rt.b{background:#fde0dc;color:#a02b1c}.rt.n{background:#eef0f4;color:#4a5a6a}
 .empty{text-align:center;color:#7a8794;padding:26px}
 .bar{display:none}
 @media(max-width:800px){nav{display:none}.bar{display:flex;background:var(--navy);padding:10px;gap:6px;overflow:auto;position:sticky;top:0;z-index:5}.bar a{color:#fff;padding:8px 12px;border-radius:8px;white-space:nowrap;font-size:14px}.bar a.on{background:var(--teal)}.layout{display:block}.kp{grid-template-columns:1fr 1fr}th,td{padding:8px 5px;font-size:13px}}
@@ -49,7 +50,7 @@ button.wa{background:#25a244}button.ed{background:none;color:var(--navy);padding
 import {firebaseConfig as cfg} from './config.js';
 const DEMO=!cfg.apiKey;const DEF_BANK={holder:'',bank:'',iban:''};
 let db={clients:[],jobs:[],payments:[],invoices:[],bank:{...DEF_BANK}};
-let dSort='amt',curInv=null,repMonth=new Date().toISOString().slice(0,7),invClient=null,invSel=[];let view='clients',cur=null,q='',flt='all';
+let dSort='amt',curInv=null,repMonth=new Date().toISOString().slice(0,7),invClient=null,invSel=[];let view='clients',cur=null,q='',flt='all',srt='owe';
 let fb={};const $=id=>document.getElementById(id);
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -113,24 +114,32 @@ function render(){
  $('m').innerHTML=((view==='debtors'||(view==='clients'&&!cur))?'<div style="margin-bottom:10px">'+bankToggle()+'</div>':'')+V[view]();bindToggle();
  const B={clients:()=>cur?bindClient():bindList(),debtors:bindDebt,invoices:bindInv,reports:bindRep,statement:bindStmt,backup:bindBackup};B[view]();
 }
+function reliab(id){const J=db.jobs.filter(x=>x.client===id).sort((a,b)=>a.date.localeCompare(b.date)),P=db.payments.filter(x=>x.client===id).sort((a,b)=>a.date.localeCompare(b.date));
+ const dd=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);let cj=0,pi=0,cp=0,L=[];
+ for(const j of J){cj+=j.amount;while(pi<P.length&&cp<cj)cp+=P[pi++].amount;if(cp>=cj){const pd=P[Math.max(0,pi-1)].date;L.push(Math.max(0,dd(j.date,pd>j.date?pd:j.date)))}else L.push(Math.max(0,dd(j.date,today())))}
+ const settled=L.length;if(J.length<2)return{k:'',t:''};const avg=Math.round(L.reduce((a,b)=>a+b,0)/L.length);
+ return avg<=7?{k:'g',t:'يسدد بسرعة',avg}:avg<=30?{k:'n',t:'سداد عادي',avg}:{k:'b',t:'يتأخر بالسداد',avg}}
+const rtag=id=>{const r=reliab(id);return r.t?`<span class="rt ${r.k}" title="متوسط ${r.avg} يوم من العمل للسداد">${r.t}</span>`:''};
 function listView(){
  const t=today(),inc=db.payments.filter(p=>p.date===t).reduce((s,p)=>s+p.amount,0),jb=db.jobs.filter(j=>j.date===t).length,owed=db.clients.reduce((s,c)=>s+Math.max(0,tot(c.id).r),0);
- let l=db.clients.filter(c=>!q||c.name.includes(q)||(c.phone||'').includes(q));if(flt==='owe')l=l.filter(c=>tot(c.id).r>0);l.sort((a,b)=>tot(b.id).r-tot(a.id).r);
+ let l=db.clients.filter(c=>!q||c.name.includes(q)||(c.phone||'').includes(q));if(flt==='owe')l=l.filter(c=>tot(c.id).r>0);const lastAct=id=>[...db.jobs,...db.payments].filter(x=>x.client===id).reduce((m,x)=>x.date>m?x.date:m,'');l.sort(srt==='name'?(a,b)=>a.name.localeCompare(b.name,'ar'):srt==='recent'?(a,b)=>lastAct(b.id).localeCompare(lastAct(a.id)):(a,b)=>tot(b.id).r-tot(a.id).r);const mo=t.slice(0,7),minc=db.payments.filter(p=>p.date.startsWith(mo)).reduce((s,p)=>s+p.amount,0),mjb=db.jobs.filter(j=>j.date.startsWith(mo)),mwk=mjb.reduce((s,j)=>s+j.amount,0);
  const od=overdue();
- return`<div class="kp"><div>العملاء<b>${db.clients.length}</b></div><div>دخل اليوم<b>${fmt(inc)}</b></div><div>أعمال اليوم<b>${jb}</b></div><div>إجمالي المتبقي<b class="o">${fmt(owed)}</b></div></div>
- ${od.length?`<div class="alert"><b>🔔 تذكيرات: ${od.length} عميل متأخر (أكثر من ${days()} يوم بدون دفع)</b> <a style="cursor:pointer;color:var(--navy);text-decoration:underline;font-size:13px" data-v="debtors">عرض كل المدينين</a>${od.slice(0,5).map(c=>`<div class="it"><span>${esc(c.name)} · <b class="o">${fmt(tot(c.id).r)}</b> · ${since(c.id)} يوم</span><a href="${wa(c,remindText(c))}" target="_blank"><button class="wa">أرسل تذكير واتساب</button></a></div>`).join('')}</div>`:''}
+ return`<div class="kp"><div>العملاء<b>${db.clients.length}</b></div><div>دخل اليوم<b>${fmt(inc)}</b></div><div>أعمال اليوم<b>${jb}</b></div><div>إجمالي المتبقي<b class="o">${fmt(owed)}</b></div></div><div class="kp"><div>دخل هذا الشهر<b class="g">${fmt(minc)}</b></div><div>أعمال هذا الشهر<b>${mjb.length}</b></div><div>قيمة أعمال الشهر<b>${fmt(mwk)}</b></div><div>العملاء المدينون<b>${db.clients.filter(c=>tot(c.id).r>0).length}</b></div></div>
+ ${od.length?`<div class="alert"><b>🔔 تذكيرات: ${od.length} عميل متأخر (أكثر من ${days()} يوم بدون دفع)</b> <a style="cursor:pointer;color:var(--navy);text-decoration:underline;font-size:13px" data-v="debtors">عرض كل المدينين</a>${od.slice(0,5).map(c=>`<div class="it"><span>${esc(c.name)} ${rtag(c.id)} · <b class="o">${fmt(tot(c.id).r)}</b> · ${since(c.id)} يوم</span><a href="${wa(c,remindText(c))}" target="_blank"><button class="wa">أرسل تذكير واتساب</button></a></div>`).join('')}</div>`:''}
  <div class="row"><input id="q" placeholder="ابحث عن عميل أو جوال..." value="${esc(q)}"><button id="add">+ عميل جديد</button></div>
- <div class="chips"><button data-f="all" class="${flt==='all'?'on':''}">الكل</button><button data-f="owe" class="${flt==='owe'?'on':''}">عليهم متبقي</button></div>
- <table><tr><th>العميل</th><th>الجوال</th><th>الأعمال</th><th>المدفوع</th><th>المتبقي</th></tr>${l.map(c=>{const t=tot(c.id);return`<tr class="c" data-c="${c.id}"><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${fmt(t.a)}</td><td>${fmt(t.p)}</td><td class="${t.r>0?'o':'g'}">${fmt(t.r)}</td></tr>`}).join('')||'<tr><td colspan=5 class="empty">لا يوجد عملاء</td></tr>'}</table>`}
+ <div class="chips"><button data-f="all" class="${flt==='all'?'on':''}">الكل</button><button data-f="owe" class="${flt==='owe'?'on':''}">عليهم متبقي</button><span style="flex:1"></span><button data-s="owe" class="${srt==='owe'?'on':''}">الأعلى متبقي</button><button data-s="recent" class="${srt==='recent'?'on':''}">الأحدث حركة</button><button data-s="name" class="${srt==='name'?'on':''}">الاسم</button></div>
+ <table><tr><th>العميل</th><th>الجوال</th><th>الأعمال</th><th>المدفوع</th><th>المتبقي</th></tr>${l.map(c=>{const t=tot(c.id);return`<tr class="c" data-c="${c.id}"><td>${esc(c.name)} ${rtag(c.id)}</td><td>${esc(c.phone)}</td><td>${fmt(t.a)}</td><td>${fmt(t.p)}</td><td class="${t.r>0?'o':'g'}">${fmt(t.r)}</td></tr>`}).join('')||'<tr><td colspan=5 class="empty">لا يوجد عملاء</td></tr>'}</table>`}
 function bindList(){const qq=$('q');qq.oninput=()=>{q=qq.value;const p=qq.selectionStart;render();$('q').focus();$('q').setSelectionRange(p,p)};
  $('add').onclick=()=>ask('عميل جديد',[{l:'الاسم'},{l:'الجوال (05xxxxxxxx)',t:'tel'}],v=>{if(!v[0]){alert('اكتب الاسم');return false}put('clients',{name:v[0],phone:v[1]})});
+ document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{srt=b.dataset.s;render()});
  document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{flt=b.dataset.f;render()});
  document.querySelectorAll('tr.c').forEach(r=>r.onclick=()=>{cur=r.dataset.c;render()})}
 function rowsFor(k,c){return db[k].filter(x=>x.client===c).sort((a,b)=>b.date.localeCompare(a.date))}
 function clientView(){const c=db.clients.find(x=>x.id===cur);if(!c){cur=null;return listView()}const t=tot(c.id);
- return`<div class="row"><button class="s" id="back">← رجوع</button><h2 style="flex:3">${esc(c.name)} <small style="color:#7a8794">${esc(c.phone)}</small></h2></div>
+ return`<div class="row"><button class="s" id="back">← رجوع</button><h2 style="flex:3">${esc(c.name)} <small style="color:#7a8794">${esc(c.phone)}</small> ${rtag(c.id)}</h2></div>
  <div class="row"><button class="ed" id="ec">تعديل بيانات العميل</button><a href="${wa(c,stmtText(c))}" target="_blank"><button class="wa">أرسل الكشف واتساب</button></a><a href="${wa(c,remindText(c))}" target="_blank"><button class="wa">تذكير بالمتبقي</button></a><button id="pr">كشف للطباعة</button><button class="r" id="dc">حذف العميل</button></div>
  <div style="margin-bottom:10px">${bankToggle()}</div>
+ <div class="card" style="padding:10px"><label style="font-size:13px;color:#5b6b7b">ملاحظات على العميل (رقم هوية، موعد، أي شي تبي تتذكره)</label><textarea id="cn" rows="2" style="width:100%;font-family:inherit;font-size:15px;padding:8px;border:1px solid #c9d2dd;border-radius:8px;margin:6px 0">${esc(c.note||'')}</textarea><button class="s" id="cns">حفظ الملاحظة</button></div>
  <p style="margin-bottom:8px;font-size:13px;color:#5b6b7b">${t.r>0?'آخر حركة قبل '+since(c.id)+' يوم · الحالة: '+lvl(since(c.id)):'الحساب مسدد'}</p><div class="kp" style="grid-template-columns:repeat(3,1fr)"><div>الأعمال<b>${fmt(t.a)}</b></div><div>المدفوع<b class="g">${fmt(t.p)}</b></div><div>المتبقي<b class="${t.r>0?'o':'g'}">${fmt(t.r)}</b></div></div>
  <h3>الأعمال</h3><div class="row"><input type="date" id="jd" value="${today()}"><input id="jn" list="jl" placeholder="العمل" style="flex:3"><datalist id="jl">${[...new Set(db.jobs.map(j=>j.name))].map(n=>`<option value="${esc(n)}">`).join('')}</datalist><input id="ja" type="number" step="any" placeholder="أجرتك"><input id="jf" type="number" step="any" placeholder="رسوم سددتها (اختياري)"><input id="jfn" placeholder="بيان الرسوم أو عمل ثاني" value="سداد رسوم"><button id="aj">إضافة عمل</button></div>
  <table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th><th></th></tr>${rowsFor('jobs',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}${j.fee?`<span class="sub">${esc(j.feeName||'سداد رسوم')}: ${fmt(j.fee)} + أجرة: ${fmt(j.svc??(j.amount-j.fee))}</span>`:''}</td><td>${fmt(j.amount)}</td><td><button class="ed" data-ivj="${j.id}">فاتورة</button><button class="ed" data-ej="${j.id}">تعديل</button><button class="x" data-dj="${j.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan=4 class="empty">لا توجد أعمال</td></tr>'}</table><table style="margin-top:8px;font-weight:700"><tr><td>إجمالي المبالغ</td><td>${fmt(tot(c.id).a)}</td></tr><tr><td>المدفوع</td><td>${fmt(tot(c.id).p)}</td></tr><tr><td>المتبقي</td><td>${fmt(tot(c.id).r)} ريال</td></tr></table>
@@ -147,6 +156,7 @@ function bindClient(){const c=db.clients.find(x=>x.id===cur);
  document.querySelectorAll('[data-ivp]').forEach(b=>b.onclick=()=>{const p=db.payments.find(x=>x.id===b.dataset.ivp);makeInv(c.id,[{name:'دفعة '+(p.note||'نقدية'),amount:p.amount,date:p.date}],[])});
  $('jn').onchange=()=>{const n=$('jn').value.trim();const m=db.jobs.filter(j=>j.name===n).sort((a,b)=>b.date.localeCompare(a.date))[0];if(m&&!$('ja').value)$('ja').value=m.amount};
  $('pf').onclick=()=>{$('pa').value=Math.max(0,tot(c.id).r)};$('back').onclick=()=>{cur=null;render()};$('pr').onclick=()=>{view='statement';render()};
+ $('cns').onclick=()=>upd('clients',c.id,{note:$('cn').value.trim()});
  $('ec').onclick=()=>ask('تعديل العميل',[{l:'الاسم',v:c.name},{l:'الجوال',v:c.phone,t:'tel'}],v=>{if(!v[0]){alert('اكتب الاسم');return false}upd('clients',c.id,{name:v[0],phone:v[1]})});
  $('dc').onclick=async()=>{if(!confirm('حذف العميل وكل حسابه؟'))return;for(const k of['jobs','payments'])for(const x of db[k].filter(x=>x.client===cur)){if(DEMO)db[k]=db[k].filter(y=>y.id!==x.id);else await fb.F.deleteDoc(fb.F.doc(fb.fs,k,x.id))}
   if(DEMO){db.clients=db.clients.filter(c=>c.id!==cur);save()}else await fb.F.deleteDoc(fb.F.doc(fb.fs,'clients',cur));cur=null;render()};
