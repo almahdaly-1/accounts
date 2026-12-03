@@ -203,8 +203,13 @@ async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',
  v.items.forEach((j,i)=>row(String(i+1),j.name,fmt(j.amount)));row('','المجموع',fmt(v.sub));if(v.vat)row('','ضريبة القيمة المضافة 15%',fmt(v.vat));x.lineWidth=3;row('','الإجمالي المستحق',fmt(v.total)+' ريال',true);
  y+=34;x.textAlign='right';x.font='19px Tahoma,Arial';if(useBank()){x.font='bold 19px Tahoma,Arial';x.fillText('بيانات التحويل:',W-40,y);x.font='19px Tahoma,Arial';y+=30;x.fillText((b.bank?b.bank+' - ':'')+'الآيبان: '+b.iban,W-40,y);y+=40}
  x.textAlign='center';x.fillText('شكراً لتعاملكم مع المهدلي للخدمات العامة',W/2,y+10);return cv}
+function invText(v,c){const rows=v.items.map(j=>[j.name,fmt(j.amount)]);const tail=[['المجموع',fmt(v.sub)]];if(v.vat)tail.push(['ضريبة 15%',fmt(v.vat)]);
+ const w=Math.max(8,...rows.concat(tail).map(r=>[...r[0]].length))+1,pad=(t,n)=>t+' '.repeat(Math.max(0,n-[...t].length)),L='─'.repeat(w+10);
+ const line=r=>pad(r[0],w)+'│ '+r[1];
+ const tbl=[pad('البيان',w)+'│ المبلغ (ريال)',L,...rows.map(line),L,...tail.map(line),L,pad('الإجمالي',w)+'│ '+fmt(v.total)].join('\n');
+ return `السلام عليكم ${c?c.name:''}\n*فاتورة رقم ${v.no}* بتاريخ ${v.date}\n\n`+'```\n'+tbl+'\n```'+bankText()+'\n\nالمهدلي للخدمات العامة، نشكر لكم تعاملكم.'}
 function invDetail(){const v=db.invoices.find(x=>x.id===curInv);if(!v){curInv=null;return invView()}const c=db.clients.find(x=>x.id===v.client);
- const L='━━━━━━━━━━━━━━';const txt=`🧾 *فاتورة رقم ${v.no}*\n${L}\nالعميل: ${c?c.name:''}\nالتاريخ: ${v.date}\n${L}\n`+v.items.map(j=>`▪ ${j.name}: ${fmt(j.amount)}`).join('\n')+(v.vat?`\n▪ ضريبة القيمة المضافة 15%: ${fmt(v.vat)}`:'')+`\n${L}\n*الإجمالي المستحق: ${fmt(v.total)} ريال*`+bankText()+'\n\nالمهدلي للخدمات العامة، نشكر لكم تعاملكم.';
+ const txt=invText(v,c);
  return`<div class="row"><button class="s" id="ib2">← الفواتير</button><button id="ip">طباعة</button><button id="ish" class="s">مشاركة كصورة</button>${c?`<a href="${wa(c,txt)}" target="_blank"><button class="wa">أرسل واتساب</button></a>`:''}<button class="r" id="idl">حذف الفاتورة</button></div><div style="margin-bottom:10px">${bankToggle()}</div><div class="card">${invHtml(v)}</div>`}
 // reports
 function monthSum(m){const J=db.jobs.filter(j=>j.date.startsWith(m)),P=db.payments.filter(p=>p.date.startsWith(m));return{b:J.reduce((s,j)=>s+j.amount,0),p:P.reduce((s,j)=>s+j.amount,0),n:J.length,J,P}}
