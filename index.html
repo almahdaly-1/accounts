@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f3b6b">
+<link rel="manifest" href="manifest.json"><title>المهدلي للخدمات العامة - الحسابات</title>
+<style>
+:root{--navy:#0f3b6b;--teal:#13a089;--gold:#c8a04d;--bg:#f3f5f8}
+*{box-sizing:border-box;margin:0}body{font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:#1b2a3a}
+button{font-family:inherit;cursor:pointer;border:0;border-radius:8px;padding:9px 16px;font-size:14px;background:var(--teal);color:#fff}
+button.s{background:#e3e8ef;color:var(--navy)}button.r{background:#c0392b}button.x{background:none;color:#c0392b;padding:2px 8px}
+input,select{font-family:inherit;font-size:15px;padding:10px;border:1px solid #c9d2dd;border-radius:8px;width:100%}
+#login{max-width:360px;margin:8vh auto;background:#fff;border-radius:14px;padding:26px;text-align:center;box-shadow:0 4px 20px #0002}
+#login img{width:240px}#login input{margin:8px 0}#login button{width:100%;margin-top:8px}.err{color:#c0392b;font-size:13px;min-height:18px}
+#app{display:none}.layout{display:flex;min-height:100vh}
+nav{width:210px;background:var(--navy);color:#fff;padding:16px 12px;flex-shrink:0}nav img{width:100%;margin-bottom:14px;border-radius:12px;background:#fff;padding:6px}
+nav a{display:block;padding:11px 12px;border-radius:8px;margin-bottom:5px;cursor:pointer;font-size:15px}nav a.on{background:var(--teal)}
+.st{font-size:12px;color:#e8d9a8;margin-top:14px;padding:0 6px}
+main{flex:1;padding:18px;min-width:0}.row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.row button{flex:0 0 auto;min-width:0}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.kp div{background:#fff;border-radius:10px;padding:12px;font-size:13px;color:#5b6b7b}
+.kp b{display:block;font-size:22px;color:var(--navy);margin-top:4px}
+table{width:100%;background:#fff;border-collapse:collapse;border-radius:10px;overflow:hidden;font-size:14px;margin-bottom:14px}
+th{background:var(--navy);color:#e8c766;padding:10px;text-align:right}td{padding:10px;border-bottom:1px solid #edf0f4}tr.c{cursor:pointer}tr.c:hover{background:#e6f6f3}
+.o{color:#c0392b;font-weight:bold}.g{color:var(--teal);font-weight:bold}h2,h3{color:var(--navy);margin:8px 0}
+.card{background:#fff;border-radius:10px;padding:14px;margin-bottom:14px}
+#print{display:none}
+.bar{display:none}
+@media(max-width:800px){nav{display:none}.bar{display:flex;background:var(--navy);padding:10px;gap:6px;overflow:auto;position:sticky;top:0;z-index:5}.bar a{color:#fff;padding:8px 12px;border-radius:8px;white-space:nowrap;font-size:14px}.bar a.on{background:var(--teal)}.layout{display:block}.kp{grid-template-columns:1fr 1fr}th,td{padding:8px 5px;font-size:13px}}
+@media print{body{background:#fff}#app>*{display:none!important}#print{display:block!important;color:#000;font-size:14px}
+#print img{height:70px;display:block;margin:0 auto;filter:grayscale(1) contrast(1.4)}#print h1{text-align:center;font-size:20px;border-bottom:2px solid #000;margin:6px 0 12px;padding-bottom:6px}
+#print table{border:1px solid #000;border-radius:0}#print th{background:#fff;color:#000;border-bottom:2px solid #000}#print td{border-bottom:1px solid #888}.big{font-size:18px;font-weight:bold;margin-top:12px}}
+</style></head><body>
+<div id="login"><img src="logo.png"><h3>تسجيل الدخول</h3><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password"><div class="err" id="err"></div><button id="go">دخول</button></div>
+<div id="app"><div class="bar" id="bar"></div><div class="layout"><nav><img src="logo-white.png"><div id="nv"></div><div class="st" id="st"></div><button class="s" style="margin-top:14px;width:100%" id="out">خروج</button></nav><main id="m"></main></div>
+<div id="print"></div></div>
+<script type="module">
+import {firebaseConfig as cfg} from './config.js';
+const DEMO=!cfg.apiKey;let db={clients:[],jobs:[],payments:[]};let view='clients',cur=null,q='';
+let fb={};const $=id=>document.getElementById(id);
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today=()=>new Date().toISOString().slice(0,10),uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+// ---------- data layer ----------
+async function init(){
+ if(DEMO){db=JSON.parse(localStorage.getItem('demo_db')||'null')||seed();$('st').textContent='وضع تجريبي (بدون مزامنة)';start();return}
+ const A=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+ const Au=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+ const F=await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+ const app=A.initializeApp(cfg);const auth=Au.getAuth(app);
+ const fs=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+ fb={F,fs,auth,Au};
+ $('go').onclick=async()=>{try{$('err').textContent='';await Au.signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='البريد أو كلمة السر غير صحيحة'}};
+ $('out').onclick=()=>Au.signOut(auth);
+ Au.onAuthStateChanged(auth,u=>{if(!u){$('app').style.display='none';$('login').style.display='block';return}
+  ['clients','jobs','payments'].forEach(k=>F.onSnapshot(F.collection(fs,k),s=>{db[k]=s.docs.map(d=>({...d.data(),id:d.id}));if(k==='clients'||true)start();$('st').textContent=s.metadata.fromCache?'بدون اتصال (يتزامن لاحقاً)':'متصل ومتزامن'}));});
+}
+async function put(k,o){o.id=o.id||uid();if(DEMO){db[k].push(o);save();render();return}await fb.F.setDoc(fb.F.doc(fb.fs,k,o.id),o)}
+async function del(k,id){if(!confirm('متأكد من الحذف؟'))return;if(DEMO){db[k]=db[k].filter(x=>x.id!==id);save();render();return}await fb.F.deleteDoc(fb.F.doc(fb.fs,k,id))}
+function save(){localStorage.setItem('demo_db',JSON.stringify(db))}
+function seed(){const t=today();return{clients:[{id:'a',name:'محمد أحمد',phone:'0555000000'},{id:'b',name:'سعيد علي',phone:'0500000000'},{id:'c',name:'شركة النور',phone:'0530000000'}],
+ jobs:[{id:'1',client:'a',date:t,name:'تجديد إقامة',amount:500},{id:'2',client:'a',date:t,name:'نقل كفالة',amount:1200},{id:'3',client:'b',date:t,name:'عقد إيجار',amount:300},{id:'4',client:'c',date:t,name:'خدمات قوى',amount:4200}],
+ payments:[{id:'5',client:'a',date:t,note:'نقد',amount:700},{id:'6',client:'b',date:t,note:'تحويل',amount:300},{id:'7',client:'c',date:t,note:'نقد',amount:1200}]}}
+const tot=id=>{const a=db.jobs.filter(j=>j.client===id).reduce((s,j)=>s+j.amount,0),p=db.payments.filter(j=>j.client===id).reduce((s,j)=>s+j.amount,0);return{a,p,r:a-p}};
+// ---------- UI ----------
+const tabs=[['clients','العملاء'],['statement','كشف حساب'],['backup','نسخة احتياطية']];
+function start(){$('login').style.display='none';$('app').style.display='block';render()}
+function render(){
+ const nav=tabs.map(([k,t])=>`<a class="${view===k?'on':''}" data-v="${k}">${t}</a>`).join('');$('nv').innerHTML=nav;$('bar').innerHTML=nav;
+ document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>{view=a.dataset.v;render()});
+ $('m').innerHTML=view==='clients'?(cur?clientView():listView()):view==='statement'?stmtView():backupView();
+ if(view==='clients'&&cur)bindClient();if(view==='clients'&&!cur)bindList();if(view==='statement')bindStmt();
+}
+function listView(){
+ const t=today(),inc=db.payments.filter(p=>p.date===t).reduce((s,p)=>s+p.amount,0),jb=db.jobs.filter(j=>j.date===t).length,owed=db.clients.reduce((s,c)=>s+Math.max(0,tot(c.id).r),0);
+ const l=db.clients.filter(c=>!q||c.name.includes(q)||(c.phone||'').includes(q)).sort((a,b)=>tot(b.id).r-tot(a.id).r);
+ return`<div class="kp"><div>العملاء<b>${db.clients.length}</b></div><div>دخل اليوم<b>${fmt(inc)}</b></div><div>أعمال اليوم<b>${jb}</b></div><div>إجمالي المتبقي<b class="o">${fmt(owed)}</b></div></div>
+ <div class="row"><input id="q" placeholder="ابحث عن عميل أو جوال..." value="${esc(q)}"><input id="nn" placeholder="اسم عميل جديد"><input id="np" placeholder="الجوال"><button id="add">+ إضافة</button></div>
+ <table><tr><th>العميل</th><th>الجوال</th><th>الأعمال</th><th>المدفوع</th><th>المتبقي</th></tr>${l.map(c=>{const t=tot(c.id);return`<tr class="c" data-c="${c.id}"><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${fmt(t.a)}</td><td>${fmt(t.p)}</td><td class="${t.r>0?'o':'g'}">${fmt(t.r)}</td></tr>`}).join('')||'<tr><td colspan=5>لا يوجد عملاء</td></tr>'}</table>`}
+function bindList(){const qq=$('q');qq.oninput=()=>{q=qq.value;const p=qq.selectionStart;render();$('q').focus();$('q').setSelectionRange(p,p)};
+ $('add').onclick=()=>{const n=$('nn').value.trim();if(n)put('clients',{name:n,phone:$('np').value.trim()})};
+ document.querySelectorAll('tr.c').forEach(r=>r.onclick=()=>{cur=r.dataset.c;render()})}
+function rowsFor(k,c){return db[k].filter(x=>x.client===c).sort((a,b)=>b.date.localeCompare(a.date))}
+function clientView(){const c=db.clients.find(x=>x.id===cur);if(!c){cur=null;return listView()}const t=tot(c.id);
+ return`<div class="row"><button class="s" id="back">رجوع</button><h2 style="flex:3">${esc(c.name)} <small style="color:#7a8794">${esc(c.phone)}</small></h2><button id="pr">كشف حساب للطباعة</button><button class="r" id="dc">حذف العميل</button></div>
+ <div class="kp" style="grid-template-columns:repeat(3,1fr)"><div>الأعمال<b>${fmt(t.a)}</b></div><div>المدفوع<b class="g">${fmt(t.p)}</b></div><div>المتبقي<b class="${t.r>0?'o':'g'}">${fmt(t.r)}</b></div></div>
+ <h3>الأعمال</h3><div class="row"><input type="date" id="jd" value="${today()}"><input id="jn" placeholder="العمل" style="flex:3"><input id="ja" type="number" step="any" placeholder="المبلغ"><button id="aj">إضافة عمل</button></div>
+ <table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th><th></th></tr>${rowsFor('jobs',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td><td><button class="x" data-dj="${j.id}">حذف</button></td></tr>`).join('')}</table>
+ <h3>الدفعات</h3><div class="row"><input type="date" id="pd" value="${today()}"><input id="pn" placeholder="ملاحظة (نقد، تحويل)" style="flex:3"><input id="pa" type="number" step="any" placeholder="المبلغ"><button id="ap">إضافة دفعة</button></div>
+ <table><tr><th>التاريخ</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr>${rowsFor('payments',c.id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.note)}</td><td>${fmt(j.amount)}</td><td><button class="x" data-dp="${j.id}">حذف</button></td></tr>`).join('')}</table>`}
+function bindClient(){$('back').onclick=()=>{cur=null;render()};$('pr').onclick=()=>{view='statement';render()};
+ $('dc').onclick=async()=>{if(!confirm('حذف العميل وكل حسابه؟'))return;for(const k of['jobs','payments'])for(const x of db[k].filter(x=>x.client===cur)){if(DEMO)db[k]=db[k].filter(y=>y.id!==x.id);else await fb.F.deleteDoc(fb.F.doc(fb.fs,k,x.id))}
+  if(DEMO){db.clients=db.clients.filter(c=>c.id!==cur);save()}else await fb.F.deleteDoc(fb.F.doc(fb.fs,'clients',cur));cur=null;render()};
+ $('aj').onclick=()=>{const a=parseFloat($('ja').value);if(!$('jn').value.trim()||isNaN(a))return alert('اكتب العمل والمبلغ');put('jobs',{client:cur,date:$('jd').value||today(),name:$('jn').value.trim(),amount:a})};
+ $('ap').onclick=()=>{const a=parseFloat($('pa').value);if(isNaN(a))return alert('اكتب المبلغ');put('payments',{client:cur,date:$('pd').value||today(),note:$('pn').value.trim(),amount:a})};
+ document.querySelectorAll('[data-dj]').forEach(b=>b.onclick=()=>del('jobs',b.dataset.dj));document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>del('payments',b.dataset.dp))}
+function stmtView(){return`<h2>كشف حساب</h2><div class="row"><select id="sc"><option value="">اختر العميل</option>${db.clients.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><button id="pp">طباعة</button></div><div class="card" id="pv">${stmtHtml(cur)}</div>`}
+function stmtHtml(id){const c=db.clients.find(x=>x.id===id);if(!c)return'<p>اختر عميل لعرض الكشف.</p>';const t=tot(id);
+ return`<img src="logo.png" style="height:70px;display:block;margin:0 auto"><h1 style="text-align:center;font-size:20px;border-bottom:2px solid #000;margin:6px 0 12px;padding-bottom:6px">كشف حساب عميل</h1>
+ <p>العميل: <b>${esc(c.name)}</b> &nbsp;|&nbsp; الجوال: ${esc(c.phone)} &nbsp;|&nbsp; التاريخ: <bdi>${today()}</bdi></p>
+ <h3>الأعمال</h3><table><tr><th>التاريخ</th><th>العمل</th><th>المبلغ</th></tr>${rowsFor('jobs',id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.name)}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>الإجمالي</b></td><td><b>${fmt(t.a)}</b></td></tr></table>
+ <h3>الدفعات</h3><table><tr><th>التاريخ</th><th>ملاحظة</th><th>المبلغ</th></tr>${rowsFor('payments',id).map(j=>`<tr><td>${j.date}</td><td>${esc(j.note)}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>الإجمالي</b></td><td><b>${fmt(t.p)}</b></td></tr></table>
+ <p class="big">المتبقي على العميل: ${fmt(t.r)} ريال</p>`}
+function bindStmt(){$('sc').onchange=e=>{cur=e.target.value||null;render()};$('pp').onclick=()=>{$('print').innerHTML=stmtHtml(cur);window.print()}}
+function backupView(){return`<h2>نسخة احتياطية</h2><div class="card"><p style="margin-bottom:10px">احفظ نسخة من كل البيانات في ملف على جهازك من وقت لوقت.</p><button id="ex">حفظ نسخة احتياطية</button></div>`}
+document.addEventListener('click',e=>{if(e.target.id==='ex'){const b=new Blob([JSON.stringify(db)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='حسابات-المهدلي-'+today()+'.json';a.click()}});
+{const u=new URLSearchParams(location.search);if(u.get('v'))view=u.get('v');if(u.get('c'))cur=u.get('c')}
+init();
+</script></body></html>
