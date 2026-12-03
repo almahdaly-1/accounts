@@ -191,7 +191,7 @@ function invHtml(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:
  <tr><td colspan=3>المجموع</td><td>${fmt(v.sub)}</td></tr>${v.vat?`<tr><td colspan=3>ضريبة القيمة المضافة 15%</td><td>${fmt(v.vat)}</td></tr>`:''}<tr><td colspan=3><b>الإجمالي المستحق</b></td><td><b>${fmt(v.total)} ريال</b></td></tr></table>
  ${useBank()?`<p style="margin-top:12px"><b>بيانات التحويل:</b> ${b.bank?esc(b.bank)+' - ':''}الآيبان: <bdi>${esc(b.iban)}</bdi></p>`:''}<p style="margin-top:18px;text-align:center">شكراً لتعاملكم مع المهدلي للخدمات العامة</p>`}
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:''},b=db.bank||{};const W=800,rows=v.items.length+(v.vat?1:0)+2;const H=330+rows*46+(useBank()?80:0)+70;
+async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',phone:''},b=db.bank||{};const W=800,rows=v.items.length+(v.vat?1:0)+2;const H=330+rows*46+(useBank()?80:0)+110;
  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.strokeStyle='#000';x.direction='rtl';
  const lg=await loadImg('logo.png');if(lg){const h=110,w=lg.width/lg.height*h;x.filter='grayscale(1) contrast(1.4)';x.drawImage(lg,(W-w)/2,14,w,h);x.filter='none'}
  x.textAlign='center';x.font='bold 30px Tahoma,Arial';x.fillText('فاتورة رقم '+v.no,W/2,170);x.lineWidth=3;x.beginPath();x.moveTo(40,185);x.lineTo(W-40,185);x.stroke();
@@ -202,11 +202,12 @@ async function drawInv(v){const c=db.clients.find(x=>x.id===v.client)||{name:'',
  x.lineWidth=2.5;row('م','البيان','المبلغ',true);x.lineWidth=1.5;
  v.items.forEach((j,i)=>row(String(i+1),j.name,fmt(j.amount)));row('','المجموع',fmt(v.sub));if(v.vat)row('','ضريبة القيمة المضافة 15%',fmt(v.vat));x.lineWidth=3;row('','الإجمالي المستحق',fmt(v.total)+' ريال',true);
  y+=34;x.textAlign='right';x.font='19px Tahoma,Arial';if(useBank()){x.font='bold 19px Tahoma,Arial';x.fillText('بيانات التحويل:',W-40,y);x.font='19px Tahoma,Arial';y+=30;x.fillText((b.bank?b.bank+' - ':'')+'الآيبان: '+b.iban,W-40,y);y+=40}
- x.textAlign='center';x.fillText('شكراً لتعاملكم مع المهدلي للخدمات العامة',W/2,y+10);return cv}
-function invText(v,c){const rows=v.items.map(j=>[j.name,fmt(j.amount)]);const tail=[['المجموع',fmt(v.sub)]];if(v.vat)tail.push(['ضريبة 15%',fmt(v.vat)]);
- const w=Math.max(8,...rows.concat(tail).map(r=>[...r[0]].length))+1,pad=(t,n)=>t+' '.repeat(Math.max(0,n-[...t].length)),L='─'.repeat(w+10);
- const line=r=>pad(r[0],w)+'│ '+r[1];
- const tbl=[pad('البيان',w)+'│ المبلغ (ريال)',L,...rows.map(line),L,...tail.map(line),L,pad('الإجمالي',w)+'│ '+fmt(v.total)].join('\n');
+ x.textAlign='center';x.fillText('شكراً لتعاملكم مع المهدلي للخدمات العامة',W/2,y+10);x.lineWidth=5;x.strokeRect(12,12,W-24,H-24);x.lineWidth=1.5;x.strokeRect(20,20,W-40,H-40);return cv}
+function invText(v,c){const rows=v.items.map(j=>[j.name,fmt(j.amount)]);const tail=[['المجموع',fmt(v.sub)]];if(v.vat)tail.push(['ضريبة 15%',fmt(v.vat)]);const tot=['الإجمالي',fmt(v.total)];
+ const n=t=>[...t].length,all=rows.concat(tail,[tot,['البيان','المبلغ (ريال)']]);
+ const w=Math.max(8,...all.map(r=>n(r[0]))),w2=Math.max(6,...all.map(r=>n(r[1]))),p=(t,k)=>t+' '.repeat(Math.max(0,k-n(t))),h=k=>'─'.repeat(k+2);
+ const ln=r=>'│ '+p(r[0],w)+' │ '+p(r[1],w2)+' │',sep=(a,m,b)=>a+h(w)+m+h(w2)+b;
+ const tbl=[sep('┌','┬','┐'),ln(['البيان','المبلغ (ريال)']),sep('├','┼','┤'),...rows.map(ln),sep('├','┼','┤'),...tail.map(ln),sep('├','┼','┤'),ln(tot),sep('└','┴','┘')].join('\n');
  return `السلام عليكم ${c?c.name:''}\n*فاتورة رقم ${v.no}* بتاريخ ${v.date}\n\n`+'```\n'+tbl+'\n```'+bankText()+'\n\nالمهدلي للخدمات العامة، نشكر لكم تعاملكم.'}
 function invDetail(){const v=db.invoices.find(x=>x.id===curInv);if(!v){curInv=null;return invView()}const c=db.clients.find(x=>x.id===v.client);
  const txt=invText(v,c);
