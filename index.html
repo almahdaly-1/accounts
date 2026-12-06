@@ -15,7 +15,7 @@ nav{width:210px;background:var(--navy);color:#fff;padding:16px 12px;flex-shrink:
 nav a{display:block;padding:11px 12px;border-radius:8px;margin-bottom:5px;cursor:pointer;font-size:15px}nav a.on{background:var(--teal)}
 .st{font-size:12px;color:#bcd7e0;margin-top:14px;padding:0 6px}
 main{flex:1;padding:18px;min-width:0}.row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}.row button{flex:0 0 auto;min-width:0}
-.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.kp div{background:#fff;border-radius:10px;padding:12px;font-size:13px;color:#5b6b7b}
+.kp{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.kp>div{background:#fff;border-radius:10px;padding:12px;font-size:13px;color:#5b6b7b}
 .kp b{display:block;font-size:22px;color:var(--navy);margin-top:4px}
 table{width:100%;background:#fff;border-collapse:collapse;border-radius:10px;overflow:hidden;font-size:14px;margin-bottom:14px}
 th{background:var(--navy);color:#1b4d63;padding:10px;text-align:right}td{padding:10px;border-bottom:1px solid #edf0f4}tr.c{cursor:pointer}tr.c:hover{background:#e6f6f3}
@@ -60,7 +60,7 @@ nav a.on{background:#fff;color:#1b4d63;font-weight:700}
 main{padding:20px}
 h2{font-size:24px;color:var(--navy);margin-bottom:12px}
 h3{color:var(--navy2)}
-.kp div{background:#fff;border:1px solid var(--line);border-top:4px solid #1f8a8a;border-radius:14px;padding:14px;box-shadow:0 2px 10px #1b4d630d;color:#5d7080}
+.kp>div{background:#fff;border:1px solid var(--line);border-top:4px solid #1f8a8a;border-radius:14px;padding:14px;box-shadow:0 2px 10px #1b4d630d;color:#5d7080}
 .kp b{color:var(--navy);font-size:24px;font-weight:800}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 10px #1b4d630d}
 table{border-radius:14px;border:1px solid var(--line);box-shadow:0 2px 10px #1b4d630d}
@@ -85,6 +85,36 @@ details.card summary{color:var(--navy)}
 .cl{cursor:pointer;color:var(--navy2);text-decoration:underline dotted;text-underline-offset:4px;font-weight:700}.cl:hover{color:var(--gold)}
 /* print stays black and white */
 @media print{body{font-family:Tahoma,Arial,sans-serif}#print th{background:#fff!important;color:#000!important}#print table{box-shadow:none;border-radius:0}}
+/* ===== v30 professional ===== */
+body{background:#edf1f5}
+main{padding:22px 24px}
+h2{font-size:22px;margin-bottom:14px}
+.kp{gap:12px}
+.kp>div{padding:12px 14px;border-top-width:3px;display:flex;flex-direction:column;justify-content:center;min-height:62px}
+.kp b{font-size:21px;margin-top:2px}
+.kp>div small{color:#7c8b99}
+.card{padding:16px 18px}
+#m table{font-size:13.5px}
+#m th{padding:9px 10px;font-size:12.5px}
+#m td{padding:9px 10px}
+#m table tr:nth-child(even) td{background:#f7fafc}
+nav a{display:flex;align-items:center;gap:9px;padding:10px 12px;font-size:14.5px}
+nav a .ic{width:21px;text-align:center;flex-shrink:0}
+.bar a .ic{margin-left:3px}
+.kpi{border-top:0!important;border-right:4px solid var(--navy)!important;flex-direction:row!important;align-items:center;gap:12px;min-height:64px}
+.kpi .ic2{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;background:#e8eff3}
+.kpi .tx{flex:1;min-width:0}
+.kpi .lb{font-size:12.5px;color:#67788a}
+.kpi .vl{font-size:20px;font-weight:800;color:var(--navy);line-height:1.3}
+.kpi .sb{font-size:11.5px;color:#7c8b99;margin-top:1px}
+.kpi.g{border-right-color:#1e9e6a!important}.kpi.g .ic2{background:#dff3ea}
+.kpi.r{border-right-color:#d05848!important}.kpi.r .ic2{background:#fbe7e3}
+.kpi.t{border-right-color:#1f8a8a!important}.kpi.t .ic2{background:#dff0f0}
+.kpi.n{border-right-color:#1b4d63!important}.kpi.n .ic2{background:#e4ecf1}
+.hhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:6px}
+.hhead h2{margin:0}
+.hhead .dt{color:#67788a;font-size:13.5px}
+@media(max-width:800px){.kp{grid-template-columns:1fr 1fr!important}main{padding:14px}}
 </style><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet"></head><body>
 <div id="login"><img src="logo.png"><h3>تسجيل الدخول</h3><input id="em" type="email" placeholder="البريد الإلكتروني" autocomplete="username"><input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password"><div class="err" id="err"></div><button id="go">دخول</button></div>
 <div id="app"><div class="bar" id="bar"></div><div class="layout"><nav><img src="logo-white.png"><div id="nv"></div><div class="st" id="st"></div><button class="s" style="margin-top:14px;width:100%" id="out">خروج</button></nav><main id="m"></main></div>
@@ -211,11 +241,12 @@ const DEF_TPL='السلام عليكم {الاسم}، شاكرين ثقتكم ب
 const remindText=c=>{const l=langFor(c),b=db.bank||{};if(l!=='ar')return tr(l,'remind',c.name,fmt(tot(c.id).r))+bankText(l);let t=(b.remindTpl&&b.remindTpl.trim()?b.remindTpl:DEF_TPL).split('{الاسم}').join(c.name).split('{المبلغ}').join(fmt(tot(c.id).r));
  return t+bankText(l)};
 // ---------- UI ----------
+const TIC={home:'🏠',clients:'👥',debtors:'⏰',invoices:'🧾',daily:'📅',reports:'📊',statement:'📄',close:'🌙',expenses:'💸',wallet:'🗃️',fees:'🏛️',flow:'🔁',backup:'⚙️'};
 const tabs=[['home','الرئيسية'],['clients','العملاء'],['debtors','المدينون'],['invoices','الفواتير'],['daily','الدخل اليومي'],['reports','التقارير'],['statement','كشف حساب'],['close','تقفيل اليوم'],['expenses','المصروفات'],['wallet','الصناديق'],['fees','الرسوم المسددة'],['flow','حركة حسابي'],['backup','الإعدادات']];
 function start(){$('login').style.display='none';$('app').style.display='block';render()}
 function render(){
  _al=null;if(!MIG&&(DEMO||SEEN.size>=8)&&db.expenses.some(x=>x.cat===FEECAT)){MIG=true;setTimeout(migrateFees,50)}
- const nav=tabs.map(([k,t])=>`<a class="${view===k?'on':''}" data-v="${k}">${t}</a>`).join('');$('nv').innerHTML=nav;$('bar').innerHTML=nav;
+const nav=tabs.map(([k,t])=>`<a class="${view===k?'on':''}" data-v="${k}"><span class="ic">${TIC[k]||''}</span>${t}</a>`).join('');$('nv').innerHTML=nav;$('bar').innerHTML=nav;
  document.querySelectorAll('[data-v]').forEach(a=>a.onclick=()=>{prevView=null;view=a.dataset.v;if(view==='clients')cur=null;render()});
  const V={home:homeView,clients:()=>cur?clientView():listView(),debtors:debtView,invoices:invView,reports:repView,daily:dailyView,statement:stmtView,close:closeView,expenses:expView,fees:feesView,flow:flowView,wallet:walletView,receipt:rcView,backup:backupView};
  $('m').innerHTML=(hasPw()?'':'<div class="alert" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>🔓 <b>قفل التعديل والحذف غير مفعّل.</b> أي أحد يفتح التطبيق يقدر يعدّل ويحذف.</span><button data-go="backup">حط كلمة سر</button></div>')+((view==='debtors'||(view==='clients'&&!cur))?'<div style="margin-bottom:10px">'+bankToggle()+'</div>':'')+V[view]();bindToggle();
@@ -565,16 +596,19 @@ function bindFlow(){$('cf1').onchange=e=>{CB.from=e.target.value;render()};$('cf
 const fT=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,'0');let h=d.getHours();const ap=h>=12?'م':'ص';h=h%12||12;return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+h+':'+p(d.getMinutes())+' '+ap};
 function logHtml(){const L=[...(db.log||[])].sort((a,b)=>b.ts-a.ts).slice(0,200);return`<details class="card" id="lgd"><summary style="cursor:pointer;font-weight:700">سجل التعديل والحذف (${(db.log||[]).length})</summary><p style="font-size:12px;color:#5b6b7b;margin:6px 0">يعرض آخر 200 عملية، ما تنحذف من التطبيق.</p><table><tr><th>الوقت</th><th>النوع</th><th>التفاصيل</th></tr>${L.map(x=>`<tr><td style="white-space:nowrap;font-size:12px"><bdi>${fT(x.ts)}</bdi></td><td><span class="rt ${x.act==='del'?'':'g'}">${x.act==='del'?'حذف':'تعديل'}</span></td><td style="font-size:13px">${esc(x.desc)}</td></tr>`).join('')||'<tr><td colspan=3 class="empty">لا توجد عمليات</td></tr>'}</table></details>`}
 function homeView(){const t=today(),mo=t.slice(0,7),ct=cbCalc('all',t,t),cm=cbCalc('all',mo+'-01',t);
- const boxes=[['cash','النقد'],['card','الشبكة'],['transfer','التحويل']],R=cbEntries().filter(e=>!e.internal&&(!ob().openDate||e.date>=ob().openDate)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,12);
- return`<h2>الرئيسية</h2><div class="kp" style="grid-template-columns:repeat(2,1fr)"><div>الدخل اليوم<b class="g">${fmt(ct.tin)}</b></div><div>الخرج اليوم<b class="o">${fmt(ct.tout)}</b></div><div>الدخل هذا الشهر<b class="g">${fmt(cm.tin)}</b></div><div>الخرج هذا الشهر<b class="o">${fmt(cm.tout)}</b></div></div>
- <div class="card"><h3>الأرصدة</h3><div class="kp" style="grid-template-columns:repeat(2,1fr);margin:0">${boxes.map(([k,n])=>{const v=accBal(k);return`<div data-go="wallet" style="cursor:pointer">${n}<b class="${v<0?'o':''}">${fmt(v)}</b></div>`}).join('')}<div data-go="wallet" style="cursor:pointer">الإجمالي<b>${fmt(boxes.reduce((a,[k])=>a+accBal(k),0))}</b></div></div></div>
+ const boxes=[['cash','النقد','💵','t'],['card','الشبكة','💳','n'],['transfer','التحويل','🏦','g']],R=cbEntries().filter(e=>!e.internal&&(!ob().openDate||e.date>=ob().openDate)).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).slice(0,12);
+ const wd=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],dn=new Date(),tot=boxes.reduce((a,[k])=>a+accBal(k),0);
+ const kpi=(cls,ic,lb,vl,extra)=>`<div class="kpi ${cls}"${extra||''}><div class="ic2">${ic}</div><div class="tx"><div class="lb">${lb}</div><div class="vl">${vl}</div></div></div>`;
+ return`<div class="hhead"><h2>الرئيسية</h2><span class="dt">${wd[dn.getDay()]} · <bdi>${t}</bdi></span></div>
+ <div class="kp" style="grid-template-columns:repeat(4,1fr)">${kpi('g','📥','الدخل اليوم',fmt(ct.tin))}${kpi('r','📤','الخرج اليوم',fmt(ct.tout))}${kpi('t','📊','الدخل هذا الشهر',fmt(cm.tin))}${kpi('n','🧾','الخرج هذا الشهر',fmt(cm.tout))}</div>
+ <div class="card"><h3>الأرصدة</h3><div class="kp" style="grid-template-columns:repeat(4,1fr);margin:0">${boxes.map(([k,n,ic,cl])=>{const v=accBal(k);return kpi(cl,ic,n,`<span style="${v<0?'color:#c0392b':''}">${fmt(v)}</span>`,' data-go="wallet" style="cursor:pointer"')}).join('')}${kpi('n','🧮','الإجمالي',fmt(tot),' data-go="wallet" style="cursor:pointer"')}</div></div>
  <div class="card"><h3>آخر العمليات</h3><table style="margin:0"><tr><th>التاريخ</th><th>البيان</th><th>داخل</th><th>خارج</th></tr>${R.map(e=>`<tr><td>${e.date}</td><td><span class="rt ${e.acct==='cash'?'g':''}">${ACN[e.acct]||''}</span> ${e.cid?CL(e.cid,e.desc):esc(e.desc)}</td><td class="g">${e.dir==='in'?fmt(e.amt):''}</td><td class="o">${e.dir==='out'?fmt(e.amt):''}</td></tr>`).join('')||'<tr><td colspan=4 class="empty">لا توجد عمليات</td></tr>'}</table></div>
- <div class="chips" style="flex-wrap:wrap">${tabs.filter(([k])=>k!=='home').map(([k,n])=>`<button data-go="${k}">${n}</button>`).join('')}</div>`}
+ <div class="chips" style="flex-wrap:wrap">${tabs.filter(([k])=>k!=='home').map(([k,n])=>`<button data-go="${k}">${(TIC[k]?TIC[k]+' ':'')+n}</button>`).join('')}</div>`}
 function bindHome(){}
 function walletView(){const boxes=[['cash','النقد'],['card','الشبكة'],['transfer','التحويل']],D=boxes.map(([k,n])=>({k,n,c:cbCalc(k,'','')})),tot=D.reduce((a,x)=>a+x.c.close,0);
  const mv=(db.cashbox||[]).slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,30);
  const mdesc=m=>m.dir==='xfer'?'نقل من '+ACN[normAcct(m.from)]+' إلى '+ACN[normAcct(m.to)]+(m.note?' - '+m.note:''):(m.dir==='in'?'إيداع في ':'سحب من ')+ACN[normAcct(m.acct)]+(m.note?' - '+m.note:'');
- return`<h2>الصناديق</h2><div class="kp" style="grid-template-columns:repeat(2,1fr)">${D.map(({k,n,c})=>`<div>${n}<b class="${c.close<0?'o':'g'}">${fmt(c.close)}</b><small style="display:block;font-weight:400;margin-top:4px;font-size:12px">وارد ${fmt(c.tin)} · صادر ${fmt(c.tout)}</small></div>`).join('')}<div>الإجمالي<b>${fmt(tot)}</b><small style="display:block;font-weight:400;margin-top:4px;font-size:12px">كل الصناديق مع بعض</small></div></div>
+ return`<div class="hhead"><h2>الصناديق</h2></div><div class="kp" style="grid-template-columns:repeat(4,1fr)">${D.map(({k,n,c})=>{const[ic,cl]=k==='cash'?['💵','t']:k==='card'?['💳','n']:['🏦','g'];return`<div class="kpi ${cl}"><div class="ic2">${ic}</div><div class="tx"><div class="lb">${n}</div><div class="vl" style="${c.close<0?'color:#c0392b':''}">${fmt(c.close)}</div><div class="sb">وارد ${fmt(c.tin)} · صادر ${fmt(c.tout)}</div></div></div>`}).join('')}<div class="kpi n"><div class="ic2">🧮</div><div class="tx"><div class="lb">الإجمالي</div><div class="vl">${fmt(tot)}</div><div class="sb">كل الصناديق مع بعض</div></div></div></div>
  <div class="card" style="padding:12px"><b>عملية نقل بين الصناديق</b><p style="font-size:12px;color:#5b6b7b;margin:4px 0">مثال: توصيل فلوس من التحويل إلى النقد أو من النقد إلى التحويل. ينخصم المبلغ من الصندوق الأول وينضاف للثاني، وإجمالي فلوسك ما يتغير.</p><div class="row"><select id="bxf">${boxes.map(([k,n])=>`<option value="${k}" ${k==='transfer'?'selected':''}>من ${n}</option>`).join('')}</select><select id="bxt">${boxes.map(([k,n])=>`<option value="${k}" ${k==='cash'?'selected':''}>إلى ${n}</option>`).join('')}</select><input id="bxm" type="text" inputmode="decimal" data-num placeholder="المبلغ"></div><div class="row"><input id="bxd" type="date" value="${today()}"><input id="bxn" placeholder="ملاحظة (اختياري)" style="flex:2"><button id="bx">نقل</button></div></div>
  <div class="card"><h3>النقل والعمليات اليدوية</h3><table style="margin:0"><tr><th>التاريخ</th><th>العملية</th><th>المبلغ</th><th></th></tr>${mv.map(m=>`<tr><td>${m.date}</td><td>${esc(mdesc(m))}</td><td>${fmt(m.amount)}</td><td><button class="x" data-bd="${m.id}">حذف</button></td></tr>`).join('')||'<tr><td colspan=4 class="empty">لا توجد عمليات</td></tr>'}</table></div>
  <p style="font-size:12px;color:#5b6b7b">الرصيد = الرصيد الافتتاحي (من الإعدادات) + الوارد - الصادر. دفعات العملاء والمبيعات تدخل صندوق طريقتها: نقد في النقد، شبكة في الشبكة، تحويل في التحويل. تفاصيل كل الحركات في تبويب «حركة حسابي».</p>`}
