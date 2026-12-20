@@ -303,9 +303,9 @@ const FNT='Tahoma,Arial,"Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Ar
 const fr=(l,k,v)=>{const t=tr(l,k);return t.includes('{0}')?tr(l,k,v):t+' '+v};
 const perTxt=(d,l)=>{l=l||'ar';return d.f||d.e?`${tr(l,'period')}: ${d.f?fr(l,'from',d.f):''} ${d.e?fr(l,'to',d.e):''}`.replace('  ',' '):''};
 function stmtText(c,r){const l=langFor(c),T=(k,...a)=>tr(l,k,...a),d=stmtData(c.id,r),pt=perTxt(d,l);
- let s=T('hello',c.name)+'\n'+T('st_head',today())+'\n'+((c.kind||c.owner)?[c.kind?T('kind',c.kind==='مؤسسة'||c.kind==='شركة'?T('k_'+c.kind):c.kind):'',c.owner?T('owner',c.owner):''].filter(Boolean).join(' | ')+'\n':'')+(pt?pt+'\n':'')+'\n'+((d.f||d.ob)?`${T('prev')}: ${fmt(d.op)}\n`:'')+`${T('total_work')}: ${fmt(d.a)}\n${pt?T('bal_end'):T('remaining')}: ${fmt(d.close)} ${T('cur')}\n`;
+ let s=T('hello',stmtPerson(c,l,'name'))+'\n'+T('st_head',today())+'\n'+((c.kind||c.owner)?[c.kind?T('kind',c.kind==='مؤسسة'||c.kind==='شركة'?T('k_'+c.kind):c.kind):'',c.owner?T('owner',stmtPerson(c,l,'owner')):''].filter(Boolean).join(' | ')+'\n':'')+(pt?pt+'\n':'')+'\n'+((d.f||d.ob)?`${T('prev')}: ${fmt(d.op)}\n`:'')+`${T('total_work')}: ${fmt(d.a)}\n${pt?T('bal_end'):T('remaining')}: ${fmt(d.close)} ${T('cur')}\n`;
  const J=d.Jr;
- if(J.length)s+='\n'+T('works')+':\n'+J.map(j=>`- ${j.date} ${nameL(j,l)}: ${fmt(j.amount)}`).join('\n');if(pt&&!J.length&&!d.Pr.length)s+='\n'+T('nomoves');return s+'\n\n'+T('thanks')+bankText(l)}
+ if(J.length)s+='\n'+T('works')+':\n'+J.map(j=>`- ${j.date} ${stmtWork(j.name,l)}: ${fmt(j.amount)}`).join('\n');if(pt&&!J.length&&!d.Pr.length)s+='\n'+T('nomoves');return s+'\n\n'+T('thanks')+bankText(l)}
 const useBank=()=>localStorage.getItem('inclBank')==='1'&&db.bank&&db.bank.iban;
 const rcptTxt=(l)=>{l=l||'ar';if(l!=='ar')return tr(l,'rcpt');const r=db.bank&&db.bank.rcpt;return r===undefined||r===null?DEF_RCPT:r.trim()};
 const bankText=(l)=>{l=l||'ar';return useBank()?`\n\n${tr(l,'tr_head')}\n${db.bank.holder?tr(l,'acc_name')+db.bank.holder+'\n':''}${db.bank.bank?tr(l,'bank')+db.bank.bank+'\n':''}${tr(l,'iban')}${db.bank.iban}${rcptTxt(l)?'\n\n'+rcptTxt(l):''}`:''};
@@ -636,9 +636,49 @@ function svcL(name,l){if(!l||l==='ar')return null;const orig=(name||'').trim().s
  return null}
 const glL=(name,l)=>{const g=GL[nzW(name)];return g&&g[l]?g[l]:null};
 const nameL=(j,l)=>{if(!l||l==='ar')return j.name;return glL(j.name,l)||svcL(j.name,l)||j.name};
+// English statement output only. Stored descriptions and legal names are never replaced.
+const hasArabicScript=v=>/\p{Script=Arabic}/u.test(v||'');
+function stmtEnWork(name){
+ const orig=(name||'').trim();
+ const enNorm=t=>nzA(t).replace(/ؤ/g,'و');
+ const natural=t=>enNorm(t).replace(/^خدمه\s+|^طلب\s+/,'');
+ let source=orig,quantity='';
+ const q=source.match(/(?:\s+|\s*[,،;؛(]\s*)(?:العدد|عدد)\s*[:=]?\s*([0-9٠-٩۰-۹]+)\s*\)?$/);
+ if(q){quantity=fixDig(q[1]);source=source.slice(0,q.index).trim()}
+ const matchSegment=part=>{
+  const n=natural(part);
+  if(/^(تحويل|تحول) (?:من )?(?:موسسه|الموسسه) (?:الي |ل ?)(?:شركه|الشركه)$/.test(n))return 'Conversion from an establishment to a company';
+  if(/^تفويض (?:علي )?(?:(?:ال)?تاشير(?:ه|ات)) (?:عمل|العمل)(?: (?:مع |و\s*)?تصديق (?:عقود|العقود|عقد|العقد)(?: العمل)?)?$/.test(n)){
+   return 'Work visa delegation'+(n.includes('تصديق')?' and employment contract attestation':'');
+  }
+  if(/^تصديق (?:عقود|العقود|عقد|العقد)(?: العمل)?$/.test(n))return 'Employment contract attestation';
+  // Map only the service. Keep the exact spelling of the business that follows it.
+  const words=part.trim().split(/\s+/), normalized=words.map(enNorm);
+  const offset=/^(?:خدمه|نظام)$/.test(normalized[0])?1:0;
+  if(normalized[offset]==='حمايه'&&/^(?:ال)?اجور$/.test(normalized[offset+1]||'')){
+   const tail=words.slice(offset+2);if(!tail.length)return 'Wage Protection System (WPS)';
+   if(tail[0]==='في'||tail[0]==='لدى')tail.shift();
+   const first=enNorm(tail[0]);
+   if(tail.length>1&&/^(?:ل)?(?:ال)?(?:موسسه|شركه)$/.test(first)){
+    if(first.startsWith('ل'))tail[0]=tail[0].slice(1);
+    return 'Wage Protection System (WPS) for '+tail.join(' ');
+   }
+  }
+  return svcL(part,'en')||part;
+ };
+ const translated=source.split(/\s+[–—-]\s+|\s*[؛;]\s*/).filter(Boolean).map(matchSegment).join(' + ');
+ if(!translated||translated===source&&hasArabicScript(source))return orig;
+ return translated+(quantity?' (Qty: '+quantity+')':'');
+}
+function stmtWork(name,l){return l==='en'?(glL(name,l)||stmtEnWork(name)):nameL({name},l)}
+const stmtEnglishNames=new Map();
+function stmtPerson(c,l,field){return l==='en'?(stmtEnglishNames.get(c.id)?.[field]||c[field]):c[field]}
+function stmtNamesPanel(c,l){if(l!=='en'||(!hasArabicScript(c.name)&&!hasArabicScript(c.owner)))return'';
+ const cur=stmtEnglishNames.get(c.id)||{};
+ return `<details class="card" ${cur.name||cur.owner?'open':''}><summary>تهجئة الأسماء بالإنجليزي (اختياري)</summary><p style="margin:8px 0;font-size:13px">اكتب الاسم الإنجليزي مثل ما هو في مستند العميل. إذا تركته فاضي، يبقى الاسم مثل ما هو. التغيير للكشف الحالي فقط.</p><div class="row">${hasArabicScript(c.name)?`<input id="st-en-name" dir="ltr" aria-label="اسم العميل بالإنجليزي" placeholder="اسم العميل بالإنجليزي" value="${esc(cur.name||'')}">`:''}${hasArabicScript(c.owner)?`<input id="st-en-owner" dir="ltr" aria-label="اسم المالك بالإنجليزي" placeholder="اسم المالك بالإنجليزي" value="${esc(cur.owner||'')}">`:''}<button id="st-en-use" class="s">تطبيق على الكشف</button></div></details>`}
 async function saveGl(){localStorage.setItem('gl',JSON.stringify(GL));if(!DEMO){try{await fb.F.setDoc(fb.F.doc(fb.fs,'settings','gloss'),GL)}catch(e){toast('انحفظت على هذا الجهاز فقط')}}}
-function glPanel(names,l){if(!l||l==='ar')return'';const seen={},miss=[];names.forEach(n=>{const k=nzW(n);if(!k||seen[k])return;seen[k]=1;if(!glL(n,l)&&!svcL(n,l))miss.push(n)});if(!miss.length)return'';
- return`<div class="card" style="padding:12px;margin-bottom:10px"><b>ترجمة البنود (${LN(l)})</b><div style="font-size:13px;color:#5b6b7b;margin:4px 0 8px">هذي البنود ما لها ترجمة جاهزة وتطلع عربي في الإرسال والطباعة. اكتب ترجمتها هنا (تنحفظ للمرة الجاية، والبند المخزّن يبقى عربي).</div>${miss.map((n,i)=>`<div style="margin-bottom:6px"><div style="font-size:13px">${esc(n)}</div><input class="gli" data-gn="${esc(n)}" placeholder="الترجمة"></div>`).join('')}<button id="gls" data-gl="${l}">حفظ الترجمة</button></div>`}
+function glPanel(names,l,isStmt=false){if(!l||l==='ar')return'';const seen={},miss=[];names.forEach(n=>{const k=nzW(n);if(!k||seen[k])return;seen[k]=1;if(isStmt&&l==='en'?hasArabicScript(stmtWork(n,l)):!glL(n,l)&&!svcL(n,l))miss.push(n)});if(!miss.length)return'';
+ return`<div class="card" style="padding:12px;margin-bottom:10px"><b>ترجمة البنود (${LN(l)})</b><div style="font-size:13px;color:#5b6b7b;margin:4px 0 8px">${isStmt&&l==='en'?'هذي البنود ما زال فيها عربي. قد يكون اسم جهة أو وصف ما له ترجمة جاهزة. اكتب السطر كامل بالإنجليزي، واستخدم التهجئة المعتمدة للأسماء. ما يتغيّر البند الأصلي.':'هذي البنود ما لها ترجمة جاهزة وتطلع عربي في الإرسال والطباعة. اكتب ترجمتها هنا (تنحفظ للمرة الجاية، والبند المخزّن يبقى عربي).'}</div>${miss.map((n,i)=>`<div style="margin-bottom:6px"><div style="font-size:13px">${esc(n)}</div><input class="gli" data-gn="${esc(n)}" placeholder="الترجمة"></div>`).join('')}<button id="gls" data-gl="${l}">حفظ الترجمة</button></div>`}
 function bindGl(){const b=$('gls');if(!b)return;b.onclick=async()=>{const l=b.dataset.gl;let n=0;document.querySelectorAll('.gli').forEach(i=>{const t=i.value.trim();if(t){const k=nzW(i.dataset.gn);GL[k]=GL[k]||{};GL[k][l]=t;n++}});if(!n)return alert('اكتب ترجمة واحدة على الأقل');await saveGl();render()}}
 const invCl=v=>{const c=db.clients.find(x=>x.id===v.client);return c&&v.lang?{...c,id:'fi'+v.id,lang:v.lang}:c||{id:'fi'+v.id,name:v.cname||'',phone:v.cphone||'',lang:v.lang||''}};
 function freeInv(q){const hv=!!(db.bank&&db.bank.vatNo);
@@ -716,14 +756,14 @@ function dailyView(){const t=today(),T=dayInc(t),days=new Set();[...db.payments,
 function bindDaily(){$('dm').onchange=e=>{dyMonth=e.target.value||dyMonth;render()};$('dp').onclick=()=>{$('print').innerHTML=`<img src="logo.png"><h1>الدخل اليومي ${dyMonth}</h1>`+$('dbody').innerHTML;window.print()}}
 function bindRep(){$('rm').onchange=e=>{repMonth=e.target.value||repMonth;render()};$('rp').onclick=()=>{$('print').innerHTML=`<img src="logo.png"><h1>تقرير شهر ${repMonth}</h1>`+$('rbody').innerHTML;window.print()}}
 const ownLine=c=>(c.kind||c.owner)?`<p>${c.kind?'نوع الجهة: <b>'+esc(c.kind)+'</b>':''}${c.kind&&c.owner?' &nbsp;|&nbsp; ':''}${c.owner?(c.kind==='مؤسسة'||c.kind==='شركة'?'المالك / المشرف: ':'المالك / المشرف: ')+'<b>'+esc(c.owner)+'</b>':''}</p>`:'';
-function stmtView(){const c=db.clients.find(x=>x.id===cur),ok=rangeOK(SR.from,SR.to);return`<h2>كشف حساب</h2><div class="row"><select id="sc"><option value="">اختر العميل</option>${db.clients.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><input type="date" id="sf" value="${SR.from}" title="من تاريخ" style="flex:1"><input type="date" id="st" value="${SR.to}" title="إلى تاريخ" style="flex:1"><button class="s" id="sx">كل الفترات</button><button id="pp" ${c&&ok?'':'disabled'}>طباعة</button>${c&&ok?lsel(c)+`<a href="${wa(c,stmtText(c,SR))}" target="_blank"><button class="wa">أرسل واتساب</button></a>`:''}</div><div style="margin-bottom:10px">${bankToggle()}</div>${c?glPanel(stmtData(cur,SR).Jr.map(j=>j.name),langFor(c)):''}<div class="card" id="pv">${ok?stmtHtml(cur,SR):`<p class="alert">${badRange}</p>`}</div>`}
+function stmtView(){const c=db.clients.find(x=>x.id===cur),ok=rangeOK(SR.from,SR.to);return`<h2>كشف حساب</h2><div class="row"><select id="sc"><option value="">اختر العميل</option>${db.clients.map(c=>`<option value="${c.id}" ${cur===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select><input type="date" id="sf" value="${SR.from}" title="من تاريخ" style="flex:1"><input type="date" id="st" value="${SR.to}" title="إلى تاريخ" style="flex:1"><button class="s" id="sx">كل الفترات</button><button id="pp" ${c&&ok?'':'disabled'}>طباعة</button>${c&&ok?lsel(c)+`<a href="${wa(c,stmtText(c,SR))}" target="_blank"><button class="wa">أرسل واتساب</button></a>`:''}</div><div style="margin-bottom:10px">${bankToggle()}</div>${c&&ok?stmtNamesPanel(c,langFor(c))+glPanel(stmtData(cur,SR).Jr.map(j=>j.name),langFor(c),true):''}<div class="card" id="pv">${ok?stmtHtml(cur,SR):`<p class="alert">${badRange}</p>`}</div>`}
 function stmtHtml(id,r){const c=db.clients.find(x=>x.id===id);if(!c)return'<p class="empty">اختر عميل لعرض الكشف.</p>';const l=langFor(c),T=(k,...a)=>tr(l,k,...a),d=stmtData(id,r),pt=perTxt(d,l);
- const own=(c.kind||c.owner)?`<p>${c.kind?T('kind','<b>'+esc(c.kind==='مؤسسة'||c.kind==='شركة'?T('k_'+c.kind):c.kind)+'</b>'):''}${c.kind&&c.owner?' &nbsp;|&nbsp; ':''}${c.owner?T('owner','<b>'+esc(c.owner)+'</b>'):''}</p>`:'';
+ const own=(c.kind||c.owner)?`<p>${c.kind?T('kind','<b>'+esc(c.kind==='مؤسسة'||c.kind==='شركة'?T('k_'+c.kind):c.kind)+'</b>'):''}${c.kind&&c.owner?' &nbsp;|&nbsp; ':''}${c.owner?T('owner','<b><bdi>'+esc(stmtPerson(c,l,'owner'))+'</bdi></b>'):''}</p>`:'';
  return wrapL(l,`<img src="logo.png" style="height:70px;display:block;margin:0 auto"><h1 style="text-align:center;font-size:20px;border-bottom:2px solid #000;margin:6px 0 12px;padding-bottom:6px">${T('stmt_title')}</h1>
- <p>${T('client')}: <b>${CL(c.id,c.name)}</b> &nbsp;|&nbsp; ${T('phone')}: ${esc(c.phone)} &nbsp;|&nbsp; ${T('date')}: <bdi>${today()}</bdi></p>${own}${pt?`<p><b>${T('period')}: ${d.f?fr(l,'from','<bdi>'+d.f+'</bdi>'):''} ${d.e?fr(l,'to','<bdi>'+d.e+'</bdi>'):''}</b></p>`:''}${(d.f||d.ob)?`<p>${d.f?T('prev_before','<bdi>'+d.f+'</bdi>'):T('prev')}: <b><bdi>${fmt(d.op)}</bdi></b>${d.op<0?' '+T('credit'):''}</p>`:''}
- <h3>${T('works')}</h3><table><tr><th>${T('date')}</th><th>${T('work')}</th><th>${T('amount')}</th></tr>${d.Jr.map(j=>`<tr><td>${j.date}</td><td>${esc(nameL(j,l))}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>${T('total')}</b></td><td><b>${fmt(d.a)}</b></td></tr></table>
+ <p>${T('client')}: <b><bdi>${CL(c.id,stmtPerson(c,l,'name'))}</bdi></b> &nbsp;|&nbsp; ${T('phone')}: ${esc(c.phone)} &nbsp;|&nbsp; ${T('date')}: <bdi>${today()}</bdi></p>${own}${pt?`<p><b>${T('period')}: ${d.f?fr(l,'from','<bdi>'+d.f+'</bdi>'):''} ${d.e?fr(l,'to','<bdi>'+d.e+'</bdi>'):''}</b></p>`:''}${(d.f||d.ob)?`<p>${d.f?T('prev_before','<bdi>'+d.f+'</bdi>'):T('prev')}: <b><bdi>${fmt(d.op)}</bdi></b>${d.op<0?' '+T('credit'):''}</p>`:''}
+ <h3>${T('works')}</h3><table><tr><th>${T('date')}</th><th>${T('work')}</th><th>${T('amount')}</th></tr>${d.Jr.map(j=>`<tr><td>${j.date}</td><td>${l==='en'?'<bdi>'+esc(stmtWork(j.name,l))+'</bdi>':esc(nameL(j,l))}</td><td>${fmt(j.amount)}</td></tr>`).join('')}<tr><td colspan=2><b>${T('total')}</b></td><td><b>${fmt(d.a)}</b></td></tr></table>
  <p class="big" style="font-size:18px;font-weight:bold;margin-top:12px">${pt?T('bal_end'):T('rem_client')}: ${fmt(d.close)} ${T('cur')}</p>`)}
-function bindStmt(){bindGl();$('sc').onchange=e=>{cur=e.target.value||null;render()};$('sf').onchange=e=>{SR.from=e.target.value;render()};$('st').onchange=e=>{SR.to=e.target.value;render()};$('sx').onclick=()=>{SR={from:'',to:''};render()};$('pp').onclick=()=>{if(!cur||!rangeOK(SR.from,SR.to))return;$('print').innerHTML=stmtHtml(cur,SR);window.print()}}
+function bindStmt(){bindGl();const names=$('st-en-use');if(names)names.onclick=()=>{const name=$('st-en-name')?.value.trim()||'',owner=$('st-en-owner')?.value.trim()||'';if(hasArabicScript(name)||hasArabicScript(owner))return alert('اكتب تهجئة الاسم بالإنجليزي أو اتركه فارغًا.');stmtEnglishNames.set(cur,{name,owner});render()};$('sc').onchange=e=>{cur=e.target.value||null;render()};$('sf').onchange=e=>{SR.from=e.target.value;render()};$('st').onchange=e=>{SR.to=e.target.value;render()};$('sx').onclick=()=>{SR={from:'',to:''};render()};$('pp').onclick=()=>{if(!cur||!rangeOK(SR.from,SR.to))return;$('print').innerHTML=stmtHtml(cur,SR);window.print()}}
 
 // ===== fees ledger =====
 let FM=today().slice(0,7);
