@@ -652,16 +652,16 @@ function stmtEnWork(name){
    return 'Work visa delegation'+(n.includes('تصديق')?' and employment contract attestation':'');
   }
   if(/^تصديق (?:عقود|العقود|عقد|العقد)(?: العمل)?$/.test(n))return 'Employment contract attestation';
-  // Map only the service. Keep the exact spelling of the business that follows it.
+  // Translate the entity type in WPS rows, but leave the proper name itself unchanged.
   const words=part.trim().split(/\s+/), normalized=words.map(enNorm);
   const offset=/^(?:خدمه|نظام)$/.test(normalized[0])?1:0;
   if(normalized[offset]==='حمايه'&&/^(?:ال)?اجور$/.test(normalized[offset+1]||'')){
    const tail=words.slice(offset+2);if(!tail.length)return 'Wage Protection System (WPS)';
-   if(tail[0]==='في'||tail[0]==='لدى')tail.shift();
-   const first=enNorm(tail[0]);
-   if(tail.length>1&&/^(?:ل)?(?:ال)?(?:موسسه|شركه)$/.test(first)){
-    if(first.startsWith('ل'))tail[0]=tail[0].slice(1);
-    return 'Wage Protection System (WPS) for '+tail.join(' ');
+   if(/^(?:في|لدي)$/.test(enNorm(tail[0])))tail.shift();
+   const entity=enNorm(tail[0]).match(/^(?:لل?|ال)?(موسسه|شركه)$/);
+   if(entity&&tail.length>1){
+    const type=entity[1]==='موسسه'?'Establishment':'Company';
+    return 'Wage Protection System (WPS) for '+type+': '+tail.slice(1).join(' ');
    }
   }
   return svcL(part,'en')||part;
